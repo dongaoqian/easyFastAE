@@ -424,6 +424,8 @@ done
 - 结果与 QC 的输出文件表新增逐文件下载：通过 SFTP 按需取回，限制在连接工作路径内、文件名白名单、64 MB 上限
 - README 重写为中英双语（README.md + README.zh-CN.md），按 easyKMERIA 的组织方式；明确说明使用的是
   经过修改和加速的 Allele-Express；全仓库移除 `Allele-Express_mod` 名称
+- `start.sh --break`：按端口停止本地服务（默认 8766，可用 `EASYAE_PORT` 指定）；只结束 `app.py`
+  进程，端口被其它程序占用时默认拒绝，`EASYAE_FORCE=1` 可强制
 - 首页新增核心算法示意图与四段说明（Reads Clustering / CSP Finder）；删掉原来的同源组 ribbon 示意图
 - 首页流程图改为两行：预处理（ccs → segmentation → split QC → demultiplex → refine）+ 主流程
   （prepare → cluster → quant → merge → plot）；plot 与其它节点同色，两行下方的补充说明去掉

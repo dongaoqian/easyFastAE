@@ -27,6 +27,8 @@ cd easyFastAE
 The first run creates a virtual environment, installs the dependencies, and opens <http://127.0.0.1:8766>.
 Manual start: `pip install -r requirements.txt && python app.py --open`.
 
+To stop the local server: `./start.sh --break` (set `EASYAE_PORT` for a non-default port).
+
 You can also open `static/index.html` without the backend: script generation, checklists and figure previews work,
 but SSH, job submission, result download and DeepSeek do not.
 

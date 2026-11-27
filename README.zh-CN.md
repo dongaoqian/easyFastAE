@@ -25,6 +25,8 @@ cd easyFastAE
 第一次运行会自动创建虚拟环境、安装依赖，并打开 <http://127.0.0.1:8766>。
 手动启动：`pip install -r requirements.txt && python app.py --open`。
 
+停止本地服务：`./start.sh --break`（非默认端口可设置 `EASYAE_PORT`）。
+
 不启动后端也可以直接打开 `static/index.html`：脚本生成、检查清单和结果图预览可用；
 SSH、提交作业、结果下载和 DeepSeek 不可用。
 
