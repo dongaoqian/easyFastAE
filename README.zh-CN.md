@@ -99,17 +99,6 @@ API Key 加密保存在本机；诊断只发送最近一次运行日志的末尾
   列作业、读日志、下载结果文件，参数传递走白名单。
 - DeepSeek 不会收到基因组或表达数据，只会收到你的描述、表单值和打码后的日志末尾。
 
-## 已知限制
-
-- 一个项目一个样本。Allele-Express 本身就是单样本定量；多样本请分别生成、分别运行。
-- 上游 `MAS_workflow` 只实现了 `ref_transcript_quant`（5-express）。`module_availability` 里的其它开关
-  不会生效；raw→FLNC 的步骤是本工具单独生成的脚本。
-- **0-ccs 已实现，但还没有用真实 subreads 验证**：ccs 6.4 不接受测试用的合成 BAM（Revio 和
-  Sequel II 化学都报错）。请用真实 subreads 和较新的 SBS/ccs。
-- `TPM` 列实际是 CPM（`counts / sum(counts) × 1e6`），与上游一致。
-- `local` 模式在前台运行，受后端超时限制；真实样本请用 SLURM/SGE/PBS。
-- 提供了 Windows 的 `start.bat`，但还没有在真实 Windows 机器上验证。
-
 ## 开发
 
 ```
