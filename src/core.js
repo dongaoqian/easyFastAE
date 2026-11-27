@@ -16,7 +16,7 @@ const AE_DEFAULTS = {
 const AE_EXAMPLE = Object.assign({}, AE_DEFAULTS, {
   project: 'at_ase_demo',
   workDir: '/public/home/yourname/ase_runs',
-  alleleHome: '/public/home/yourname/software/Allele-Express_mod',
+  alleleHome: '/public/home/yourname/software/Allele-Express',
   refGtf: '/public/home/yourname/DATA/ref/A.genes.gtf',
   refTranscript: '/public/home/yourname/DATA/ref/A.trans.fasta',
   refCds: '/public/home/yourname/DATA/ref/A.cds.fasta',
@@ -58,7 +58,7 @@ function aePaths(cfg) {
     envFile: aeJoin(scriptDir, 'easyae_env.sh'),
     runScript: 'run_alleleexpress.sh',
     submitScript: 'submit.sh',
-    rScriptPath: aeNormPath(cfg.rScriptPath) || aeJoin(home || '/path/to/Allele-Express_mod', 'scripts')
+    rScriptPath: aeNormPath(cfg.rScriptPath) || aeJoin(home || '/path/to/Allele-Express', 'scripts')
   };
 }
 
@@ -153,7 +153,7 @@ function aeValidate(cfg, paths) {
   else if (!AE_NAME_RE.test(cfg.project)) add('err', str('项目名只能用字母、数字、下划线、点和短横线，且以字母或数字开头。'));
   if (!cfg.workDir) add('err', str('请填写工作目录（服务器上的绝对路径）。'));
   else if (!AE_PATH_RE.test(aeNormPath(cfg.workDir))) add('err', str('工作目录必须是以 / 开头的绝对路径，且不能有空格或特殊字符。'));
-  if (!cfg.alleleHome) add('err', str('请填写 Allele-Express_mod 安装目录（里面有 scripts/run.py）。'));
+  if (!cfg.alleleHome) add('err', str('请填写 Allele-Express 安装目录（里面有 scripts/run.py）。'));
   else if (!AE_PATH_RE.test(aeNormPath(cfg.alleleHome))) add('err', str('安装目录必须是以 / 开头的绝对路径，且不能有空格或特殊字符。'));
   else add('ok', str('安装目录: ') + aeNormPath(cfg.alleleHome) + '/scripts/run.py');
 
@@ -274,9 +274,9 @@ function aeGenerate(cfg, T) {
 }
 
 function aeInstallHelp(cfg, paths) {
-  const home = paths.home || '/path/to/Allele-Express_mod';
+  const home = paths.home || '/path/to/Allele-Express';
   return [
-    str('# 1. 把 Allele-Express_mod 放到安装目录（如果还没有）'),
+    str('# 1. 把 Allele-Express 放到安装目录（如果还没有）'),
     '# git clone <你的仓库地址> "' + home + '"',
     '',
     str('# 2. 建一个 conda 环境（需要 pandas / numpy / pysam / matplotlib / seaborn / tqdm）'),

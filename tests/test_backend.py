@@ -130,7 +130,7 @@ def main():
         "name": "fake", "host": "127.0.0.1", "port": port, "username": "tester",
         "auth": "password", "password": "secret-pass", "scheduler": "slurm",
         "queue": "AMD_9654", "workdir": WORKDIR,
-        "allele_home": WORKDIR + "/Allele-Express_mod", "env_name": ""
+        "allele_home": WORKDIR + "/Allele-Express", "env_name": ""
     })
     check("创建连接", r.status_code == 200, r.get_data(as_text=True)[:200])
     cid = r.get_json()["cluster"]["id"]
@@ -141,8 +141,8 @@ def main():
     check("列表也不含密文", "enc:" not in r.get_data(as_text=True))
 
     print("\n3. 连接测试 (假 SSH)")
-    Path(WORKDIR, "Allele-Express_mod", "scripts").mkdir(parents=True, exist_ok=True)
-    Path(WORKDIR, "Allele-Express_mod", "scripts", "run.py").write_text("#fake\n")
+    Path(WORKDIR, "Allele-Express", "scripts").mkdir(parents=True, exist_ok=True)
+    Path(WORKDIR, "Allele-Express", "scripts", "run.py").write_text("#fake\n")
     r = client.post("/api/clusters/%s/test" % cid, headers=H, json={})
     j = r.get_json() or {}
     check("测试连接成功", r.status_code == 200 and j.get("ok"), r.get_data(as_text=True)[:300])

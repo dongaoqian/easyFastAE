@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 @@HEADER@@
 # =====================================================================
-#  Allele-Express_mod 主流程 (项目: @@PROJECT@@, 样本: @@SAMPLE@@)
+#  Allele-Express 主流程 (项目: @@PROJECT@@, 样本: @@SAMPLE@@)
 #  生成: @@DATE@@  (easyFastAE)
 #
 #  做四件事:
@@ -31,7 +31,7 @@ mkdir -p "$OUT_DIR" "$LOG_DIR" "$RESULT_DIR/table" "$RESULT_DIR/figure"
 
 STAMP=$(date +%Y%m%d_%H%M%S)
 LOG="$LOG_DIR/pipeline_${SAMPLE}_${STAMP}.log"
-echo ">>> [$(date '+%F %T')] 开始 Allele-Express_mod: $SAMPLE" | tee -a "$LOG"
+echo ">>> [$(date '+%F %T')] 开始 Allele-Express: $SAMPLE" | tee -a "$LOG"
 echo ">>> 项目: $PROJECT_DIR" | tee -a "$LOG"
 echo ">>> 配置: $CONFIG_FILE" | tee -a "$LOG"
 

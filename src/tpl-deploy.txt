@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =====================================================================
-#  Allele-Express_mod 一键部署脚本
+#  Allele-Express 一键部署脚本
 #  项目:   @@PROJECT@@
 #  样本:   @@SAMPLE@@
 #  生成:   @@DATE@@  (easyFastAE)
@@ -96,7 +96,7 @@ check_file "参考基因组" "@@REF_GENOME@@"     0
 if [ -s "$ALLELE_HOME/scripts/run.py" ]; then
   ok "主程序 $ALLELE_HOME/scripts/run.py"
 else
-  miss "找不到 $ALLELE_HOME/scripts/run.py (Allele-Express_mod 安装目录填错?)"
+  miss "找不到 $ALLELE_HOME/scripts/run.py (Allele-Express 安装目录填错?)"
 fi
 if [ -s "@@RSCRIPT_PATH@@/prepare_gtf.R" ]; then
   ok "R 脚本 @@RSCRIPT_PATH@@/prepare_gtf.R"

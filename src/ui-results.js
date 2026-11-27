@@ -40,8 +40,9 @@ function rsRenderTables(s) {
         '</td><td>' + (Math.round(g.sum_counts * 100) / 100) + '</td></tr>').join('') + '</table>'
     : '<p class="muted">没有 homoeologous_groups 目录（第 1 步还没跑完？）。</p>';
   $('rsFiles').innerHTML = s.files.length
-    ? '<table><tr><th>文件</th><th>大小</th></tr>' +
-      s.files.map(f => '<tr><td class="mono">' + esc(f.name) + '</td><td>' + humanBytes(f.bytes) + '</td></tr>').join('') +
+    ? '<table><tr><th>文件</th><th>大小</th><th></th></tr>' +
+      s.files.map(f => '<tr><td class="mono">' + esc(f.name) + '</td><td>' + humanBytes(f.bytes) +
+        '</td><td><button type="button" class="btn tiny" data-dl="' + esc(f.name) + '">' + tr('下载') + '</button></td></tr>').join('') +
       '</table><p class="hint">映射表行数：trans2gene ' + s.mapping.trans2gene_rows +
       '，trans2trans ' + s.mapping.trans2trans_rows + '</p>'
     : '<p class="muted">5-express 目录里没有文件。</p>';
@@ -90,6 +91,29 @@ async function rsTail() {
   } catch (e) { rsErr(e.message); }
 }
 
+async function rsDownload(name) {
+  const cid = $('rs_sel').value || state.activeId;
+  const dir = $('rs_dir').value.trim().replace(/\/+$/, '');
+  if (!cid || !dir) { rsErr('先选择服务器并填写结果目录。'); return; }
+  rsErr('');
+  try {
+    const r = await fetch('/api/clusters/' + encodeURIComponent(cid) + '/download?dir=' +
+      encodeURIComponent(dir) + '&name=' + encodeURIComponent(name),
+      { headers: { 'X-Token': state.token } });
+    if (!r.ok) {
+      let msg = '下载失败';
+      try { const j = await r.json(); if (j.error) msg = j.error; } catch (e) {}
+      throw new Error(msg);
+    }
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (e) { rsErr(e.message); toast(e.message); }
+}
+
 function rsRedraw() {
   if (!lastSummary || !$('v-results') || $('v-results').hidden) return;
   aeDrawHistogram($('rsHist'), lastSummary.gene.tpm_hist, { height: 240 });
@@ -98,6 +122,10 @@ function rsRedraw() {
 
 function initResults() {
   $('btnSummary').addEventListener('click', rsSummary);
+  $('rsFiles').addEventListener('click', e => {
+    const b = e.target.closest('[data-dl]');
+    if (b) rsDownload(b.dataset.dl);
+  });
   $('btnTail').addEventListener('click', rsTail);
   $('rs_dir').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rsSummary(); } });
   routeHooks.results = () => {

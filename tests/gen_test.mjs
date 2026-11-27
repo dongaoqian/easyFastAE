@@ -41,7 +41,7 @@ const REF = '/public/home/user/DATA/02.AT/1001Genomes/AlleleExpress_7_ploidy';
 const cfg = Object.assign({}, AE_DEFAULTS, {
   project: 'e2e_at7',
   workDir: OUT,
-  alleleHome: '/public/home/user/software/Allele-Express_mod',
+  alleleHome: '/public/home/user/software/Allele-Express',
   envName: 'Allele-Express',
   refGtf: REF + '/gtf/clean/gname/A.genes.gtf',
   refTranscript: REF + '/trans/A.trans.fasta',

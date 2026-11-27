@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Allele-Express_mod 结果汇总 (只用标准库, 可以在任何 python3 上运行)。
+"""Allele-Express 结果汇总 (只用标准库, 可以在任何 python3 上运行)。
 
 用法: summarize_results.py <express_output_dir> [--top N]
 输出: 一段 JSON 到 stdout; 出错时写 stderr 并以非 0 退出。

@@ -11,12 +11,12 @@
 
 ## 1. 目标与边界
 
-**目标**：给 `Allele-Express_mod` 做一层无代码图形外壳——填表生成 `config.ini` 和作业脚本，
+**目标**：给加速版 `Allele-Express` 做无代码图形界面——填表生成 `config.ini` 和作业脚本，
 通过 SSH 部署到用户自己的集群，提交、看日志、读回结果统计与 QC 图。
 
 **边界（有意为之）**：
 
-- 不修改 `Allele-Express_mod` 本身，GUI 只引用它（`ALLELE_HOME/scripts/run.py`）
+- 配套的 Allele-Express 经过修改和加速；GUI 通过 `ALLELE_HOME/scripts/run.py` 驱动它
 - 不重写算法，不重新实现定量逻辑
 - 后端不懂 Allele-Express：所有流程语义都在前端模板里，后端只是受限制的 SSH 执行代理
 - 单样本、单模块（5-express）——与上游当前实现能力一致
@@ -357,7 +357,7 @@ FLNC reads 628 MB、413,068 条，GTF 首列 `Chr1gA`–`Chr5gA`）。
 ## 9. 复现验证的方法
 
 ```bash
-cd /public/home/user/software/easyAllele-Express_mod
+cd /public/home/user/software/easyAllele-Express
 
 # 1) 生成逻辑
 node tests/gen_test.mjs
@@ -368,7 +368,7 @@ node tests/gen_test.mjs
 # 3) 端到端（复用预比对缓存，约 2–3 分钟含 QC）
 node tests/make_project.mjs '{
  "project":"e2e_at7","workDir":"/tmp/ae-e2e",
- "alleleHome":"/public/home/user/software/Allele-Express_mod",
+ "alleleHome":"/public/home/user/software/Allele-Express",
  "envName":"Allele-Express",
  "refGtf":"/public/home/user/DATA/02.AT/1001Genomes/AlleleExpress_7_ploidy/gtf/clean/gname/A.genes.gtf",
  "refTranscript":"/public/home/user/DATA/02.AT/1001Genomes/AlleleExpress_7_ploidy/trans/A.trans.fasta",
@@ -376,15 +376,15 @@ node tests/make_project.mjs '{
  "sampleName":"A_sim","delimiter":"g","threads":"10","scheduler":"local"}'
 cd /tmp/ae-e2e/e2e_at7
 mkdir -p 02.work/express_out
-cp -r /public/home/user/software/Allele-Express_mod/test/data/homoeologous_groups 02.work/express_out/
-cp /public/home/user/software/Allele-Express_mod/test/data/homoeologous_groups.ok 02.work/express_out/
+cp -r /public/home/user/software/Allele-Express/test/data/homoeologous_groups 02.work/express_out/
+cp /public/home/user/software/Allele-Express/test/data/homoeologous_groups.ok 02.work/express_out/
 bash 01.script/deploy_alleleexpress.sh
 bash 01.script/submit.sh --go
 
 # 4) 核对（应与 expected_output 完全一致）
 cd 03.result/01.express/table
 for f in gene_counts.txt transcript_counts.txt trans2gene.txt trans2trans.txt; do
-  cmp -s "$f" "/public/home/user/software/Allele-Express_mod/test/expected_output/5-express/$f" \
+  cmp -s "$f" "/public/home/user/software/Allele-Express/test/expected_output/5-express/$f" \
     && echo "IDENTICAL $f" || echo "DIFF $f"
 done
 ```
@@ -421,6 +421,9 @@ done
   改为 256 token，且 HTTP 200 即视为连通（无文本时提示“连接成功但模型没有返回文本”）
 - 修：API Key 混入中文/空格时，HTTP 头无法用 latin-1 编码，接口直接 500 `UnicodeEncodeError`；
   保存和调用前都校验可见 ASCII，返回可读提示；“删除已保存的 Key”不再重置 Base URL/模型/CA
+- 结果与 QC 的输出文件表新增逐文件下载：通过 SFTP 按需取回，限制在连接工作路径内、文件名白名单、64 MB 上限
+- README 重写为中英双语（README.md + README.zh-CN.md），按 easyKMERIA 的组织方式；明确说明使用的是
+  经过修改和加速的 Allele-Express；全仓库移除 `Allele-Express_mod` 名称
 - 首页新增核心算法示意图与四段说明（Reads Clustering / CSP Finder）；删掉原来的同源组 ribbon 示意图
 - 首页流程图改为两行：预处理（ccs → segmentation → split QC → demultiplex → refine）+ 主流程
   （prepare → cluster → quant → merge → plot）；plot 与其它节点同色，两行下方的补充说明去掉

@@ -14,7 +14,7 @@
  "切换主题": "Switch theme",
  "自动": "Auto",
  "给 Allele-Express 点 Star ★": "Star Allele-Express ★",
- "Allele-Express_mod · 等位基因特异表达（ASE）": "Allele-Express_mod · allele-specific expression (ASE)",
+ "Allele-Express · 等位基因特异表达（ASE）": "Allele-Express · allele-specific expression (ASE)",
  "开始生成脚本": "Generate scripts",
  "连接我的服务器": "Connect my server",
  "按同源组并行定量": "Quantify homoeologous groups in parallel",
@@ -283,7 +283,7 @@
  "“额外环境命令”太长了。": "“Extra environment commands” is too long.",
  "ccs 额外参数里不能出现 EASYAE_..._EOF 标记。": "ccs extra parameters must not contain EASYAE_..._EOF markers.",
  "内存建议不超过「线程数 × 每核上限」。比如 AMD_9654 每核 3.6G，10 线程最多 35G；部署脚本会再检查一次。": "Memory should not exceed threads × per-core limit. For example AMD_9654 allows 3.6G per core, so 10 threads can use at most 35G; the deploy script checks this again.",
- "请填写 Allele-Express_mod 安装目录（里面有 scripts/run.py）。": "Allele-Express_mod installation directory is required (it contains scripts/run.py).",
+ "请填写 Allele-Express 安装目录（里面有 scripts/run.py）。": "Allele-Express installation directory is required (it contains scripts/run.py).",
  "安装目录必须是以 / 开头的绝对路径，且不能有空格或特殊字符。": "Install directory must be an absolute path starting with / with no spaces or special characters.",
  "mmseqs 路径必须是以 / 开头的绝对路径，或留空用 PATH。": "mmseqs path must be an absolute path starting with /, or empty to use PATH.",
  "请填写同源染色体/基因的分隔符（例如 g）。": "Homoeolog delimiter is required (e.g. g).",
@@ -502,5 +502,6 @@
  "一键安装 conda 运行环境；生成微型数据真跑 5-express，确认环境可用。": "One-click conda environment install; generates a miniature dataset and runs 5-express to confirm the environment works.",
  "mmseqs 路径": "mmseqs path",
  "<b>环境齐不齐。</b>目标机器上的 conda / mamba / micromamba 环境里要有 <code>pandas numpy pysam matplotlib seaborn tqdm</code> 和 R 的 <code>GenomicFeatures</code>， 并且能直接调用 <code>mmseqs minimap2 samtools bedtools</code>。": "<b>Environment.</b> The conda/mamba/micromamba environment on the target machine needs <code>pandas numpy pysam matplotlib seaborn tqdm</code> and R's <code>GenomicFeatures</code>, and must have <code>mmseqs minimap2 samtools bedtools</code> on PATH.",
- "DeepSeek 连接成功（模型这次没有返回文本）": "DeepSeek connection succeeded (the model returned no text this time)"
+ "DeepSeek 连接成功（模型这次没有返回文本）": "DeepSeek connection succeeded (the model returned no text this time)",
+ "下载": "Download"
 }

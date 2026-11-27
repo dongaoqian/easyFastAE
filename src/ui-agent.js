@@ -126,7 +126,7 @@ function agCheckScript(c) {
     'done'].join('\n') + '\n';
 }
 async function agEnvCheck(c) {
-  if (!c.allele_home) { agErr('连接里没有安装目录', '请编辑连接，填写 Allele-Express_mod 目录。'); return false; }
+  if (!c.allele_home) { agErr('连接里没有安装目录', '请编辑连接，填写 Allele-Express 目录。'); return false; }
   const st = agStep('检查安装目录、conda 环境和依赖');
   const dir = lastGen ? lastGen.paths.scriptDir : c.workdir + '/easyae_setup';
   let out;

@@ -21,6 +21,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---
-easyFastAE is an independent graphical front end for Allele-Express
-(https://github.com/xiaochen-eden/Allele-Express, MIT licensed). It does not
-include or modify the upstream source code.
+easyFastAE is built on a modified, accelerated version of Allele-Express
+(https://github.com/xiaochen-eden/Allele-Express, MIT licensed). Upstream
+copyright and licence notices apply to the upstream parts; our modifications
+and this GUI are released under the MIT terms above.

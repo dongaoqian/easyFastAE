@@ -1,5 +1,5 @@
 # =====================================================================
-#  Allele-Express_mod 配置
+#  Allele-Express 配置
 #  项目: @@PROJECT@@
 #  生成: @@DATE@@  (easyFastAE)
 #
