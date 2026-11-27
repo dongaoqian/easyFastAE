@@ -4,8 +4,6 @@
 
 English | [简体中文](README.zh-CN.md)
 
-<p align="center"><img src="src/assets/algorithm.jpg" alt="easyFastAE core algorithm" width="760"></p>
-
 easyFastAE is a small local web app. Fill in reference data, FLNC reads and cluster settings; it writes a complete
 `config.ini` plus deploy, run, submit and environment scripts for a modified, accelerated Allele-Express build.
 It can then log in to your Linux cluster over SSH, deploy and submit the job, follow the logs, and read back the

@@ -4,8 +4,6 @@
 
 [English](README.md) | 简体中文
 
-<p align="center"><img src="src/assets/algorithm.jpg" alt="easyFastAE 核心算法" width="760"></p>
-
 easyFastAE 是一个运行在本机的小型网页应用。填好参考数据、FLNC reads 和集群参数，它会生成完整的
 `config.ini`，以及部署、运行、提交和环境脚本，交给经过修改和加速的 Allele-Express 执行。之后它可以通过
 SSH 登录你的 Linux 集群，部署、提交作业、跟踪日志，并把四张表达表和 QC 图读回来。可选的 DeepSeek 助手
