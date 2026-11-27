@@ -17,9 +17,9 @@ function toast(msg) {
 
 function copyText(text, btn, idle) {
   const done = ok => {
-    if (!btn) { toast(ok ? '已复制' : '复制失败，请手动选中后按 Ctrl+C'); return; }
+    if (!btn) { toast(tr(ok ? '已复制' : '复制失败，请手动选中后按 Ctrl+C')); return; }
     const old = idle || btn.textContent;
-    btn.textContent = ok ? '已复制' : '请按 Ctrl+C';
+    btn.textContent = ok ? tr('已复制') : tr('请按 Ctrl+C');
     setTimeout(() => { btn.textContent = old; }, 1600);
   };
   const fallback = () => {
@@ -48,7 +48,7 @@ function blk(id, title, text) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('.copy'); if (!b) return;
-  copyText(blocks[b.dataset.id] || '', b, '复制');
+  copyText(blocks[b.dataset.id] || '', b, tr('复制'));
 });
 
 /* 标签页 */
@@ -95,9 +95,9 @@ async function api(method, path, body) {
       method, headers: { 'Content-Type': 'application/json', 'X-Token': state.token },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
-  } catch (e) { throw new Error('连不上 easyFastAE 程序，请确认它还在运行'); }
+  } catch (e) { throw new Error(tr('连不上 easyFastAE 程序，请确认它还在运行')); }
   let j = null; try { j = await r.json(); } catch (e) {}
-  if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || ('请求失败（' + r.status + '）'));
+  if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || tr('请求失败（{*}）').replace('{*}', r.status));
   return j;
 }
 
@@ -126,7 +126,9 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 
-const fmtExec = r => '退出码 ' + r.exit_code + (r.exit_code === 0 ? '（成功）' : '（有错误）') + '\n\n' + (r.output || '').trim();
+const fmtExec = r => (r.exit_code === 0
+  ? tr('退出码 {*}（成功）').replace('{*}', r.exit_code)
+  : tr('退出码 {*}（有错误）').replace('{*}', r.exit_code)) + '\n\n' + (r.output || '').trim();
 
 /* 远程操作面板: 选连接 -> 上传/运行/提交/看状态/浏览文件 */
 function remotePanel(el, spec) {
@@ -162,7 +164,7 @@ function remotePanel(el, spec) {
   const cur = () => state.clusters.find(c => c.id === $(id + '_sel').value);
   const log = $(id + '_log');
   const show = txt => { log.hidden = false; log.textContent = txt; log.scrollTop = log.scrollHeight; };
-  const warn = () => { const c = cur(); $(id + '_warn').textContent = (spec.warn && c) ? spec.warn(c) : ''; };
+  const warn = () => { const c = cur(); $(id + '_warn').textContent = (spec.warn && c) ? tr(spec.warn(c)) : ''; };
   warn(); el._refresh = warn;
 
   $(id + '_sel').addEventListener('change', () => {
@@ -191,7 +193,7 @@ function remotePanel(el, spec) {
     if (tb) {
       try {
         const r = await api('POST', '/api/clusters/' + c.id + '/tail', { path: tb.dataset.tail, lines: 150 });
-        show('— ' + tb.dataset.tail + ' 的最后 150 行 —\n' + r.output);
+        show(tr('— {*} 的最后 150 行 —').replace('{*}', tb.dataset.tail) + '\n' + r.output);
       } catch (er) { show(tr('读取失败：{*}').replace('{*}', er.message)); }
       return;
     }

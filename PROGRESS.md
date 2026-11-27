@@ -426,6 +426,9 @@ done
   经过修改和加速的 Allele-Express；全仓库移除 `Allele-Express_mod` 名称
 - `start.sh --break`：按端口停止本地服务（默认 8766，可用 `EASYAE_PORT` 指定）；只结束 `app.py`
   进程，端口被其它程序占用时默认拒绝，`EASYAE_FORCE=1` 可强制
+- 英文模式补齐动态文案：结果页 KPI/表头/下载提示、AI 助手的步骤标题/按钮/字段名/监控日志；
+  DeepSeek 的 notes/summary/cause/fixes 通过 `lang` 参数按界面语言生成；
+  共享的复制提示、请求错误、调度不一致警告、列表分隔符也全部英文化
 - 首页新增核心算法示意图与四段说明（Reads Clustering / CSP Finder）；删掉原来的同源组 ribbon 示意图
 - 首页流程图改为两行：预处理（ccs → segmentation → split QC → demultiplex → refine）+ 主流程
   （prepare → cluster → quant → merge → plot）；plot 与其它节点同色，两行下方的补充说明去掉

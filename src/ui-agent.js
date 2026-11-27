@@ -7,6 +7,7 @@ const AG_LABEL = {
   mmseqs: 'mmseqs 路径', rScriptPath: 'R 脚本目录', scheduler: '调度系统', queue: '队列',
   memory: '内存(GB)', time: '时限', preCmd: '额外环境命令', sampleName: '样本名'
 };
+const AG_SEP = () => (LANG === 'en' ? ', ' : '、');
 const agCluster = () => state.clusters.find(c => c.id === $('ag_sel').value);
 const agSleep = ms => new Promise(res => { const t = setTimeout(res, ms); ag.wake = () => { clearTimeout(t); res(); }; });
 
@@ -14,6 +15,7 @@ function agItem(cls, html) {
   const e = $('ag_empty'); if (e) e.remove();
   const d = document.createElement('div');
   d.className = 'ag-item ' + cls; d.innerHTML = html;
+  i18nRefresh(d);
   $('ag_log').appendChild(d); d.scrollIntoView({ block: 'nearest' });
   return d;
 }
@@ -23,10 +25,10 @@ function agStep(title) {
   const d = agItem('', '<div class="ag-h"><span class="pill warn">进行中</span><b>' + esc(title) + '</b></div><pre class="rlog" hidden></pre>');
   const pill = d.querySelector('.pill'), pre = d.querySelector('pre');
   return {
-    log(t) { pre.hidden = false; pre.textContent = t; pre.scrollTop = pre.scrollHeight; },
-    ok(t) { pill.className = 'pill ok'; pill.textContent = '完成'; if (t != null) this.log(t); },
-    fail(t) { pill.className = 'pill err'; pill.textContent = '失败'; d.classList.add('err'); if (t != null) this.log(t); },
-    skip(t) { pill.className = 'pill'; pill.textContent = '已跳过'; if (t != null) this.log(t); }
+    log(t) { pre.hidden = false; pre.textContent = tr(String(t)); pre.scrollTop = pre.scrollHeight; },
+    ok(t) { pill.className = 'pill ok'; pill.textContent = tr('完成'); if (t != null) this.log(t); },
+    fail(t) { pill.className = 'pill err'; pill.textContent = tr('失败'); d.classList.add('err'); if (t != null) this.log(t); },
+    skip(t) { pill.className = 'pill'; pill.textContent = tr('已跳过'); if (t != null) this.log(t); }
   };
 }
 function agAsk(title, html, okLabel) {
@@ -38,7 +40,7 @@ function agAsk(title, html, okLabel) {
       d.querySelectorAll('button').forEach(b => { b.disabled = true; });
       d.classList.remove('ask');
       d.querySelector('.pill').className = 'pill ' + (v ? 'ok' : '');
-      d.querySelector('.pill').textContent = v ? '已批准' : '已拒绝';
+      d.querySelector('.pill').textContent = v ? tr('已批准') : tr('已拒绝');
       ag.wake = null; res(v);
     };
     d.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) done(b.dataset.a === '1'); });
@@ -46,8 +48,8 @@ function agAsk(title, html, okLabel) {
   });
 }
 function agBegin() {
-  if (!state.backend) { toast('需要运行 easyFastAE 程序'); return null; }
-  if (ag.busy) { toast('已有任务在进行，请先等它结束或点“停止”'); return null; }
+  if (!state.backend) { toast(tr('需要运行 easyFastAE 程序')); return null; }
+  if (ag.busy) { toast(tr('已有任务在进行，请先等它结束或点“停止”')); return null; }
   ag.busy = true; ag.stop = false;
   $('ag_stop').hidden = false;
   ['ag_fill', 'ag_env', 'ag_diag', 'ag_auto'].forEach(i => { $(i).disabled = true; });
@@ -77,18 +79,18 @@ function agCheckNote() {
 /* ---- ① 一句话填表 ---- */
 async function agFill() {
   const text = $('ag_text').value.trim();
-  if (!text) { toast('先写一句话描述'); return; }
+  if (!text) { toast(tr('先写一句话描述')); return; }
   if (!agBegin()) return;
   try {
     if (!agNeedAi()) return;
     const st = agStep('让 DeepSeek 把描述转成表单字段');
     let r;
-    try { r = await api('POST', '/api/agent/fill', { text, current: agCfgForAi() }); }
+    try { r = await api('POST', '/api/agent/fill', { text, current: agCfgForAi(), lang: LANG }); }
     catch (e) { st.fail(e.message); return; }
     st.ok();
     const keys = Object.keys(r.patch), cur = readCfg();
     if (!keys.length) {
-      agNote('没有可以填写的内容', esc(r.notes || '') + (r.missing.length ? ('还缺：' + esc(r.missing.join('、'))) : ''));
+      agNote('没有可以填写的内容', esc(r.notes || '') + (r.missing.length ? ('还缺：' + esc(r.missing.join(AG_SEP()))) : ''));
       return;
     }
     const rows = keys.map(k => '<tr><td>' + esc(AG_LABEL[k] || k) + '</td><td class="mono">' +
@@ -96,7 +98,7 @@ async function agFill() {
     const ok = await agAsk('应用到“流程生成”表单？',
       (r.notes ? '<p>' + esc(r.notes) + '</p>' : '') +
       '<table class="ag-diff"><tr><th>字段</th><th>现在</th><th>改成</th></tr>' + rows + '</table>' +
-      (r.missing.length ? '<p>还缺：' + esc(r.missing.join('、')) + '。请到表单里补充。</p>' : ''), '应用');
+      (r.missing.length ? '<p>还缺：' + esc(r.missing.join(AG_SEP())) + '。请到表单里补充。</p>' : ''), '应用');
     if (!ok) return;
     loadCfg(Object.assign(readCfg(), r.patch));
     agNote('已填入表单', '改了 ' + keys.length + ' 项。'); agCheckNote();
@@ -173,7 +175,8 @@ async function agDiagnose(c, kind, text) {
   let r;
   try {
     r = await api('POST', '/api/agent/diagnose', {
-      cluster: c.id, dir: (lastGen ? lastGen.paths.projectDir : c.workdir), kind, text: text || '', cfg: agCfgForAi()
+      cluster: c.id, dir: (lastGen ? lastGen.paths.projectDir : c.workdir), kind, text: text || '',
+      cfg: agCfgForAi(), lang: LANG
     });
   } catch (e) { st.fail(e.message); return null; }
   st.ok(r.logs.length ? ('分析了这些日志：\n' + r.logs.join('\n')) : '没有找到日志文件，只分析了上一步的输出。');
@@ -255,14 +258,14 @@ async function agMonitor(c, ids, resultDir, label) {
     try { out = (await api('POST', '/api/clusters/' + c.id + '/jobs', {})).output || ''; }
     catch (e) { st.log('查询失败：' + e.message + '，稍后重试'); await agSleep(ag.pollMs); continue; }
     const mine = agMyRows(out, ids); n++;
-    st.log('第 ' + n + ' 次查看，' + new Date().toLocaleTimeString() + '\n' + (mine.length ? mine.join('\n') : '队列里没有相关作业'));
+    st.log('第 ' + n + ' 次查看，' + new Date().toLocaleTimeString() + '\n' + (mine.length ? mine.join('\n') : tr('队列里没有相关作业')));
     if (mine.some(l => /DependencyNeverSatisfied/.test(l))) {
       st.fail(); return { state: 'failed', text: '有作业因为前一步失败而无法开始：\n' + mine.join('\n') };
     }
     gone = mine.length ? 0 : gone + 1;
     if (gone >= 2) {
       const files = await agHasResult(c, resultDir);
-      if (files.length) { st.ok('作业已结束，在 ' + resultDir + ' 里找到：' + files.slice(0, 6).join('、')); return { state: 'done' }; }
+      if (files.length) { st.ok('作业已结束，在 ' + resultDir + ' 里找到：' + files.slice(0, 6).join(AG_SEP())); return { state: 'done' }; }
       st.fail(); return { state: 'failed', text: '作业已结束，但 ' + resultDir + ' 里没有结果文件。' };
     }
     await agSleep(ag.pollMs);
