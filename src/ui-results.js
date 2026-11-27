@@ -1,0 +1,111 @@
+/* ===== 结果与 QC 页 ===== */
+let lastSummary = null;
+
+function rsClusters() {
+  const sel = $('rs_sel');
+  const keep = sel.value || state.activeId;
+  sel.innerHTML = state.clusters.length
+    ? state.clusters.map(c => '<option value="' + esc(c.id) + '">' + clusterOpt(c) + '</option>').join('')
+    : '<option value="">' + tr('（还没有连接）') + '</option>';
+  if (state.clusters.some(c => c.id === keep)) sel.value = keep;
+}
+function rsDefaultDir() {
+  if (lastGen) return lastGen.paths.outDir;
+  return LS.get('easyae.lastDir') || '';
+}
+function humanBytes(n) {
+  if (n == null) return '';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0, v = Number(n);
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' ' + u[i];
+}
+
+function rsRenderCards(s) {
+  const cards = [
+    ['基因数', s.gene.rows.toLocaleString()],
+    ['检测到的基因', s.gene.nonzero.toLocaleString()],
+    ['TPM 中位数', s.gene.tpm_p50],
+    ['转录本数', s.transcript.rows.toLocaleString()],
+    ['同源组', s.groups.length]
+  ];
+  $('rs_cards').innerHTML = cards.map(c =>
+    '<div class="card kpi-card"><b>' + esc(String(c[1])) + '</b><span>' + esc(c[0]) + '</span></div>').join('');
+}
+
+function rsRenderTables(s) {
+  $('rsGroups').innerHTML = s.groups.length
+    ? '<table><tr><th>组</th><th>转录本</th><th>Counts 合计</th></tr>' +
+      s.groups.map(g => '<tr><td class="mono">' + esc(g.name) + '</td><td>' + g.tx +
+        '</td><td>' + (Math.round(g.sum_counts * 100) / 100) + '</td></tr>').join('') + '</table>'
+    : '<p class="muted">没有 homoeologous_groups 目录（第 1 步还没跑完？）。</p>';
+  $('rsFiles').innerHTML = s.files.length
+    ? '<table><tr><th>文件</th><th>大小</th></tr>' +
+      s.files.map(f => '<tr><td class="mono">' + esc(f.name) + '</td><td>' + humanBytes(f.bytes) + '</td></tr>').join('') +
+      '</table><p class="hint">映射表行数：trans2gene ' + s.mapping.trans2gene_rows +
+      '，trans2trans ' + s.mapping.trans2trans_rows + '</p>'
+    : '<p class="muted">5-express 目录里没有文件。</p>';
+}
+
+function rsRender(s) {
+  lastSummary = s;
+  rsRenderCards(s);
+  rsRenderTables(s);
+  $('rs_histNote').textContent = tr('（{*} 个基因，30 个 bin）').replace('{*}', s.gene.rows);
+  $('rs_topNote').textContent = tr('（按 TPM 排序，Top {*}）').replace('{*}', s.gene.top.length);
+  aeDrawHistogram($('rsHist'), s.gene.tpm_hist, { height: 240 });
+  aeDrawBars($('rsTop'), s.gene.top.map(g => ({ label: g.id, value: g.tpm })), { height: 240, fmt: v => v.toFixed(1) });
+}
+
+function rsErr(msg) {
+  const el = $('rs_msg');
+  el.textContent = msg;
+  el.hidden = !msg;
+}
+
+async function rsSummary() {
+  const cid = $('rs_sel').value;
+  const dir = $('rs_dir').value.trim();
+  if (!cid) { rsErr('先添加并选择一个服务器连接。'); return; }
+  if (!dir) { rsErr('请填写结果目录。'); return; }
+  const btn = $('btnSummary');
+  btn.disabled = true; rsErr('');
+  try {
+    const r = await api('POST', '/api/clusters/' + cid + '/summary', { dir });
+    LS.set('easyae.lastDir', dir);
+    rsRender(r.summary);
+  } catch (e) { rsErr(e.message); }
+  finally { btn.disabled = false; }
+}
+
+async function rsTail() {
+  const cid = $('rs_sel').value;
+  const dir = $('rs_dir').value.trim().replace(/\/+$/, '');
+  if (!cid || !dir) { rsErr('先选择服务器并填写结果目录。'); return; }
+  try {
+    const r = await api('POST', '/api/clusters/' + cid + '/tail', { path: dir + '/pipeline.log', lines: 120 });
+    $('rsLog').hidden = false;
+    $('rsLog').textContent = r.output || '（空）';
+    $('rsLogEmpty').hidden = true;
+  } catch (e) { rsErr(e.message); }
+}
+
+function rsRedraw() {
+  if (!lastSummary || !$('v-results') || $('v-results').hidden) return;
+  aeDrawHistogram($('rsHist'), lastSummary.gene.tpm_hist, { height: 240 });
+  aeDrawBars($('rsTop'), lastSummary.gene.top.map(g => ({ label: g.id, value: g.tpm })), { height: 240, fmt: v => v.toFixed(1) });
+}
+
+function initResults() {
+  $('btnSummary').addEventListener('click', rsSummary);
+  $('btnTail').addEventListener('click', rsTail);
+  $('rs_dir').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rsSummary(); } });
+  routeHooks.results = () => {
+    rsClusters();
+    if (!$('rs_dir').value.trim()) $('rs_dir').value = rsDefaultDir();
+    rsRedraw();          // 切回本页时按当前宽度/主题重画
+  };
+  if (window.ResizeObserver) {
+    new ResizeObserver(rsRedraw).observe($('rsHist').parentElement);
+  }
+}

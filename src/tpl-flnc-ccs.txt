@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+@@HEADER@@
+# =====================================================================
+#  0-ccs: subreads -> HiFi (CCS) 一致性序列
+#  项目: @@PROJECT@@    样本: @@SAMPLE@@
+#  生成: @@DATE@@  (easyFastAE)
+#
+#  输入: @@SUBBAM@@
+#  输出: @@OUT_DIR@@/ccs.bam  (+ ccs.log, report_css.txt)
+#
+#  注意: 上游 config 里的参数名是 ccs 3.x 的写法(--noPolish/--minPasses/--minSnr/
+#        --logFile/--reportFile)；这里映射到 ccs 6.x 的 --skip-polish/--min-passes/
+#        --min-snr/--log-file/--report-file。两者含义相同。
+# =====================================================================
+set -uo pipefail
+
+PROJECT_DIR="@@PROJECT_DIR@@"
+SAMPLE="@@SAMPLE@@"
+SUBBAM="@@SUBBAM@@"
+OUT_DIR="@@OUT_DIR@@"          # <flnc>/0-ccs
+LOG_DIR="@@LOG_DIR@@"
+THREADS="@@THREADS@@"
+ENV_FILE="@@ENV_FILE@@"
+CCS_BIN="@@CCS_BIN@@"
+
+MIN_PASSES="@@MIN_PASSES@@"
+MIN_LENGTH="@@MIN_LENGTH@@"
+MIN_SNR="@@MIN_SNR@@"
+MAX_LENGTH="@@MAX_LENGTH@@"
+MIN_RQ="@@MIN_RQ@@"
+USER_PARAMS="@@USER_PARAMS@@"
+
+cd "$PROJECT_DIR" || { echo "进不了项目目录: $PROJECT_DIR"; exit 2; }
+mkdir -p "$OUT_DIR" "$LOG_DIR"
+
+STAMP=$(date +%Y%m%d_%H%M%S)
+LOG="$LOG_DIR/ccs_${SAMPLE}_${STAMP}.log"
+say() { echo "$*" | tee -a "$LOG"; }
+
+say ">>> [$(date '+%F %T')] 0-ccs 开始: $SAMPLE"
+
+if [ -f "$ENV_FILE" ]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE" || say "[警告] 环境脚本返回非 0，继续用当前 PATH"
+fi
+
+if [ -n "$CCS_BIN" ]; then
+  [ -x "$CCS_BIN" ] || { say ">>> [错误] 指定的 ccs 不可执行: $CCS_BIN"; exit 3; }
+else
+  CCS_BIN="$(command -v ccs 2>/dev/null || true)"
+fi
+[ -n "$CCS_BIN" ] || { say ">>> [错误] 找不到 ccs（pbccs 装了吗？或在表单里指定路径）"; exit 3; }
+say ">>> ccs: $CCS_BIN  $("$CCS_BIN" --version 2>&1 | head -1)"
+
+[ -s "$SUBBAM" ] || { say ">>> [错误] subreads BAM 不存在或为空: $SUBBAM"; exit 4; }
+
+OUT="$OUT_DIR/ccs.bam"
+say ">>> 输入: $SUBBAM"
+say ">>> 输出: $OUT"
+
+# shellcheck disable=SC2086
+"$CCS_BIN" --skip-polish \
+  --min-passes "$MIN_PASSES" \
+  --min-length "$MIN_LENGTH" \
+  --min-snr "$MIN_SNR" \
+  --max-length "$MAX_LENGTH" \
+  --min-rq "$MIN_RQ" \
+  -j "$THREADS" \
+  --log-file ccs.log \
+  --report-file report_css.txt \
+  ${USER_PARAMS} \
+  "$SUBBAM" \
+  "$OUT" 2>&1 | tee -a "$LOG"
+rc=${PIPESTATUS[0]}
+if [ "$rc" -ne 0 ]; then
+  say ">>> [错误] ccs 失败，退出码 $rc"
+  say ">>> 常见原因：subreads BAM 的 @RG 化学组合不被本机 ccs 版本支持、缺 ip/pw 动力学标签、内存不足"
+  exit "$rc"
+fi
+[ -s "$OUT" ] || { say ">>> [错误] ccs 没有产出 ccs.bam"; exit 5; }
+
+n=$(samtools view -c "$OUT" 2>/dev/null || echo "?")
+say ">>> HiFi reads: $n"
+say ">>> [$(date '+%F %T')] 0-ccs 完成。输出: $OUT"
+say ">>> 下一步: bash 01.script/run_read_segmentation.sh"

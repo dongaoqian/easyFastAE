@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+@@HEADER@@
+# =====================================================================
+#  2-split_QC: 把切分后的 reads 比对到参考 CDS，统计覆盖度
+#  项目: @@PROJECT@@    样本: @@SAMPLE@@
+#  生成: @@DATE@@  (easyFastAE)
+#
+#  输入: @@QC_IN@@   （默认用 1-read_segmentation 的产物）
+#  参考: @@CDS@@     （config 里的 [ref_data] ref_cds）
+#  输出: @@OUT_DIR@@/{segmented_mapping.bam, filter_segmented_mapping.bam/.sam,
+#                     bed_base_coverage.txt, cds_coverage_summary.txt}
+#
+#  说明: 上游该模块的两张 QC 图(coverage_proportion_bar_chart.png /
+#        read_lengths_distribution_with_outliers.png)由编译进 .so 的 Python 生成，
+#        无法从字符串表还原；这里只产出它们依赖的 bed_base_coverage.txt 和一份文字汇总。
+# =====================================================================
+set -uo pipefail
+
+PROJECT_DIR="@@PROJECT_DIR@@"
+SAMPLE="@@SAMPLE@@"
+QC_IN="@@QC_IN@@"
+CDS="@@CDS@@"
+OUT_DIR="@@OUT_DIR@@"          # <flnc>/2-split_QC
+LOG_DIR="@@LOG_DIR@@"
+THREADS="@@THREADS@@"
+ENV_FILE="@@ENV_FILE@@"
+
+cd "$PROJECT_DIR" || { echo "进不了项目目录: $PROJECT_DIR"; exit 2; }
+mkdir -p "$OUT_DIR" "$LOG_DIR"
+
+STAMP=$(date +%Y%m%d_%H%M%S)
+LOG="$LOG_DIR/split_QC_${SAMPLE}_${STAMP}.log"
+say() { echo "$*" | tee -a "$LOG"; }
+
+say ">>> [$(date '+%F %T')] 2-split_QC 开始: $SAMPLE"
+
+if [ -f "$ENV_FILE" ]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE" || say "[警告] 环境脚本返回非 0，继续用当前 PATH"
+fi
+
+for c in pbmm2 samtools bedtools; do
+  if ! command -v "$c" >/dev/null 2>&1; then
+    say ">>> [错误] 找不到 $c"
+    exit 3
+  fi
+done
+for f in "$QC_IN" "$CDS"; do
+  [ -s "$f" ] || { say ">>> [错误] 输入不存在或为空: $f"; exit 4; }
+done
+
+# pbmm2 只认 .fa/.fasta/.fna 扩展名；注释文件常叫 .cds，这里统一软链一份
+CDS_LOCAL="$OUT_DIR/ref_cds.fasta"
+if [ "$CDS" != "$CDS_LOCAL" ]; then ln -sfn "$CDS" "$CDS_LOCAL"; fi
+CDS="$CDS_LOCAL"
+
+MMI="$OUT_DIR/cds.mmi"
+MAP="$OUT_DIR/segmented_mapping.bam"
+FILT_BAM="$OUT_DIR/filter_segmented_mapping.bam"
+FILT_SAM="$OUT_DIR/filter_segmented_mapping.sam"
+COV="$OUT_DIR/bed_base_coverage.txt"
+SUM="$OUT_DIR/cds_coverage_summary.txt"
+
+say ">>> 输入: $QC_IN"
+say ">>> 参考 CDS: $CDS"
+say ">>> 输出目录: $OUT_DIR"
+
+pbmm2 index "$CDS" "$MMI" >> "$LOG" 2>&1 || { say ">>> [错误] pbmm2 index 失败"; exit 5; }
+pbmm2 align --preset ISOSEQ --unmapped --sort -j "$THREADS" --log-level INFO \
+  "$CDS" "$QC_IN" "$MAP" >> "$LOG" 2>&1 || { say ">>> [错误] pbmm2 align 失败"; exit 5; }
+samtools view -@ "$THREADS" -b -h -q 20 -F 4 -F 256 "$MAP" > "$FILT_BAM" 2>> "$LOG" || {
+  say ">>> [错误] samtools view 过滤失败"; exit 5; }
+samtools view -h "$FILT_BAM" > "$FILT_SAM" 2>> "$LOG" || { say ">>> [错误] 导出 SAM 失败"; exit 5; }
+samtools faidx "$CDS" >> "$LOG" 2>&1 || { say ">>> [错误] samtools faidx 失败"; exit 5; }
+
+cut -f 1-2 "${CDS}.fai" | awk -v OFS='\t' '{print $1,1,$2}' | \
+  bedtools coverage -a - -b "$FILT_BAM" -hist > "$COV" 2>> "$LOG" || {
+  say ">>> [错误] bedtools coverage 失败"; exit 5; }
+
+total=$(samtools view -c "$MAP" 2>/dev/null || echo 0)
+kept=$(samtools view -c "$FILT_BAM" 2>/dev/null || echo 0)
+all=$(samtools view -c "$QC_IN" 2>/dev/null || echo 0)
+: > "$SUM"
+{
+  echo "sample	$SAMPLE"
+  echo "segmented_reads	$all"
+  echo "mapped_reads	$total"
+  echo "mapped_q20_primary	$kept"
+  echo "mapped_rate	$(awk -v a="$all" -v b="$kept" 'BEGIN{printf "%.4f", (a>0? b/a : 0)}')"
+} >> "$SUM"
+
+n_map=$(samtools view -c -F 0x904 "$MAP" 2>/dev/null || echo 0)
+say ">>> segmented reads: $all"
+say ">>> 有比对记录: $n_map；q20/primary 保留: $kept"
+say ">>> 覆盖度直方图: $COV（$(wc -l < "$COV" 2>/dev/null || echo '?') 行）"
+say ">>> 汇总: $SUM"
+say ">>> [$(date '+%F %T')] 2-split_QC 完成"
+say ">>> 注意: 上游的两张 QC 图由编译代码生成，本工具暂不复现；bed_base_coverage.txt 可用于自己画"

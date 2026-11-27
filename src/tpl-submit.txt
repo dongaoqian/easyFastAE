@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# 提交 (或预览) 主流程作业。
+#   bash submit.sh          只打印将要执行的命令, 不提交
+#   bash submit.sh --go     真正提交 (local 模式会直接在当前节点前台运行)
+set -euo pipefail
+
+SCRIPT_DIR="@@SCRIPT_DIR@@"
+SCHED="@@SCHED@@"
+GO=0
+[ "${1:-}" = "--go" ] && GO=1
+
+cd "$SCRIPT_DIR"
+
+# 非登录 shell 的 PATH 里常常没有调度器 (很多集群只在 .bashrc 里加 /opt/gridview/slurm/bin)。
+# 这里像 easyae_env.sh 一样按 PATH -> 常见目录找一遍, 找到就用绝对路径调用。
+_easyae_sched() {
+  local n="$1" p d
+  p="$(command -v "$n" 2>/dev/null)" && [ -f "$p" ] && [ -x "$p" ] && { printf '%s\n' "$p"; return 0; }
+  for d in /opt/gridview/slurm/bin /opt/slurm/bin /usr/local/slurm/bin \
+           /opt/pbs/bin /opt/torque/bin /opt/sge/bin/lx-amd64 /opt/gridengine/bin/lx-amd64 \
+           "$HOME"/software/*/bin; do
+    [ -f "$d/$n" ] && [ -x "$d/$n" ] && { printf '%s\n' "$d/$n"; return 0; }
+  done
+  return 1
+}
+
+if [ "$GO" -eq 0 ]; then
+  echo "[预览] 调度系统: $SCHED"
+  case "$SCHED" in
+    slurm)  echo "[预览] sbatch run_alleleexpress.sh" ;;
+    sge|pbs) echo "[预览] qsub run_alleleexpress.sh" ;;
+    local)  echo "[预览] bash run_alleleexpress.sh   (在当前节点前台运行)" ;;
+    *)      echo "[错误] 未知调度系统: $SCHED"; exit 1 ;;
+  esac
+  echo "[预览] 工作目录: $SCRIPT_DIR"
+  echo "[预览] 日志会写到: @@LOG_DIR@@"
+  echo
+  echo "以上只是预览, 没有提交。确认无误后运行: bash submit.sh --go"
+  exit 0
+fi
+
+case "$SCHED" in
+  slurm)
+    SBATCH_BIN="$(_easyae_sched sbatch)" || {
+      echo "[错误] 找不到 sbatch。如果它在非标准目录, 在表单的“额外环境命令”里写 export PATH=<目录>:\$PATH 后重新生成。"; exit 1; }
+    "$SBATCH_BIN" run_alleleexpress.sh ;;
+  sge|pbs)
+    QSUB_BIN="$(_easyae_sched qsub)" || {
+      echo "[错误] 找不到 qsub。如果它在非标准目录, 在表单的“额外环境命令”里写 export PATH=<目录>:\$PATH 后重新生成。"; exit 1; }
+    "$QSUB_BIN" run_alleleexpress.sh ;;
+  local)
+    echo "[提示] local 模式: 直接在前台运行, 时间较长请用 tmux/screen 或改用 slurm"
+    bash run_alleleexpress.sh ;;
+  *)
+    echo "[错误] 未知调度系统: $SCHED"; exit 1 ;;
+esac

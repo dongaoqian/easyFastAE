@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+@@HEADER@@
+# =====================================================================
+#  4-refine: isoseq refine 去 polyA / 去人工引物 -> <样本>.flnc.bam，再转 FASTA
+#  项目: @@PROJECT@@    样本: @@SAMPLE@@
+#  生成: @@DATE@@  (easyFastAE)
+#
+#  输入: @@FL_BAM@@
+#  引物: @@PRIMER@@
+#  输出: @@OUT_DIR@@/@@SAMPLE@@.flnc.bam
+#        @@OUT_DIR@@/@@SAMPLE@@.flnc.fasta   <- 填到 5-express 的 FLNC reads
+#
+#  单样本脚本。如果 3-demultiplex 还没跑，先跑 run_demultiplex.sh（或直接指定别的 .fl.bam）。
+# =====================================================================
+set -uo pipefail
+
+PROJECT_DIR="@@PROJECT_DIR@@"
+SAMPLE="@@SAMPLE@@"
+FL_BAM="@@FL_BAM@@"
+PRIMER="@@PRIMER@@"
+OUT_DIR="@@OUT_DIR@@"
+LOG_DIR="@@LOG_DIR@@"
+THREADS="@@THREADS@@"
+ENV_FILE="@@ENV_FILE@@"
+CPHASING="@@CPHASING@@"
+REQUIRE_POLYA="@@REQUIRE_POLYA@@"
+
+cd "$PROJECT_DIR" || { echo "进不了项目目录: $PROJECT_DIR"; exit 2; }
+mkdir -p "$OUT_DIR" "$LOG_DIR"
+
+STAMP=$(date +%Y%m%d_%H%M%S)
+LOG="$LOG_DIR/refine_${SAMPLE}_${STAMP}.log"
+say() { echo "$*" | tee -a "$LOG"; }
+
+say ">>> [$(date '+%F %T')] 4-refine 开始: $SAMPLE"
+
+if [ -f "$ENV_FILE" ]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE" || say "[警告] 环境脚本返回非 0，继续用当前 PATH"
+else
+  say "[警告] 没找到 $ENV_FILE，将使用当前 PATH"
+fi
+
+say ">>> isoseq: $(command -v isoseq || echo 找不到)  $(isoseq --version 2>&1 | head -1)"
+if ! command -v isoseq >/dev/null 2>&1; then
+  say ">>> [错误] 找不到 isoseq（isoseq3 装了吗？）"
+  exit 3
+fi
+for f in "$FL_BAM" "$PRIMER"; do
+  if [ ! -s "$f" ]; then
+    say ">>> [错误] 输入文件不存在或为空: $f"
+    say "       先跑 3-demultiplex（bash 01.script/run_demultiplex.sh），或把 FL BAM 改成已有文件"
+    exit 4
+  fi
+done
+
+OUT_BAM="$OUT_DIR/${SAMPLE}.flnc.bam"
+OUT_FA="$OUT_DIR/${SAMPLE}.flnc.fasta"
+say ">>> 输入 FL BAM: $FL_BAM"
+say ">>> 输出 BAM: $OUT_BAM"
+say ">>> 输出 FASTA: $OUT_FA"
+
+POLYA_ARGS=()
+if [ "$REQUIRE_POLYA" = "1" ]; then POLYA_ARGS=(--require-polya); fi
+
+isoseq refine "$FL_BAM" "$PRIMER" "$OUT_BAM" "${POLYA_ARGS[@]}" -j "$THREADS" 2>&1 | tee -a "$LOG"
+rc=${PIPESTATUS[0]}
+if [ "$rc" -ne 0 ]; then
+  say ">>> [错误] isoseq refine 失败，退出码 $rc"
+  exit "$rc"
+fi
+if [ ! -s "$OUT_BAM" ]; then
+  say ">>> [错误] isoseq refine 没有产出 BAM（可能没有满足 polyA / 长度条件的 FL reads）"
+  exit 5
+fi
+
+# ---------- BAM -> FASTA ----------
+# 优先用 cphasing-rs（和原来的多样本脚本一致）；没有就退回 samtools fasta
+if [ -n "$CPHASING" ] && [ -x "$CPHASING" ]; then
+  B2F="$CPHASING"
+  say ">>> bam2fasta: $B2F（cphasing-rs）"
+  "$B2F" bam2fasta "$OUT_BAM" -t "$THREADS" -o "$OUT_FA" >> "$LOG" 2>&1
+elif command -v cphasing-rs >/dev/null 2>&1; then
+  say ">>> bam2fasta: $(command -v cphasing-rs)（cphasing-rs）"
+  cphasing-rs bam2fasta "$OUT_BAM" -t "$THREADS" -o "$OUT_FA" >> "$LOG" 2>&1
+elif command -v bam2fasta >/dev/null 2>&1; then
+  say ">>> bam2fasta: $(command -v bam2fasta)（pbtk）"
+  bam2fasta -o "$OUT_FA" "$OUT_BAM" >> "$LOG" 2>&1
+  if [ ! -s "$OUT_FA" ] && [ -s "$OUT_FA.gz" ]; then
+    say ">>> bam2fasta 输出的是 .gz，解压"
+    gunzip -f "$OUT_FA.gz"
+  fi
+else
+  say ">>> bam2fasta: 没找到 cphasing-rs / bam2fasta，改用 samtools fasta"
+  samtools fasta -@ "$THREADS" "$OUT_BAM" > "$OUT_FA" 2>> "$LOG"
+fi
+
+if [ ! -s "$OUT_FA" ]; then
+  say ">>> [错误] 没有生成 FASTA: $OUT_FA"
+  exit 6
+fi
+
+n=$(grep -c '^>' "$OUT_FA" 2>/dev/null || echo "?")
+say ">>> FLNC reads: $n"
+say ">>> [$(date '+%F %T')] 4-refine 完成"
+say ">>> 把 $OUT_FA 填到“流程生成 → FLNC reads FASTA”里，就能接着跑 5-express"

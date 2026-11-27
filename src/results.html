@@ -1,0 +1,53 @@
+<section id="v-results" class="view" hidden>
+  <div class="pagehead">
+    <div>
+      <p class="eyebrow">Results</p>
+      <h1>结果与 QC</h1>
+      <p class="lede">在服务器上运行一个只读的汇总脚本，把四张表的统计量和同源组读回来画图。<b>不会下载大表</b>。</p>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="bar">
+      <label class="lab" for="rs_sel">服务器</label>
+      <select id="rs_sel"></select>
+      <label class="lab" for="rs_dir">结果目录</label>
+      <input id="rs_dir" spellcheck="false" class="grow">
+      <button type="button" id="btnSummary" class="btn primary">读取摘要</button>
+      <button type="button" id="btnTail" class="btn">看日志末尾</button>
+    </div>
+    <p class="hint" style="margin-top:10px">默认是 <code>&lt;工作目录&gt;/&lt;项目&gt;/02.work/express_out</code>，
+      可以改成任何 <code>5-express/</code> 的上级目录。</p>
+    <p class="form-err" id="rs_msg" role="alert" hidden></p>
+  </section>
+
+  <div class="cards kpi" id="rs_cards"></div>
+
+  <div class="grid2">
+    <article class="card">
+      <h2>基因表达量分布 <span class="muted canvas-note" id="rs_histNote"></span></h2>
+      <canvas id="rsHist" height="240"></canvas>
+    </article>
+    <article class="card">
+      <h2>表达量最高的基因 <span class="muted canvas-note" id="rs_topNote"></span></h2>
+      <canvas id="rsTop" height="240"></canvas>
+    </article>
+  </div>
+
+  <div class="grid2">
+    <article class="card">
+      <h2>同源组</h2>
+      <div id="rsGroups" class="table-wrap"></div>
+    </article>
+    <article class="card">
+      <h2>输出文件</h2>
+      <div id="rsFiles" class="table-wrap"></div>
+    </article>
+  </div>
+
+  <article class="card">
+    <h2>日志</h2>
+    <pre class="rlog" id="rsLog" hidden></pre>
+    <p class="muted" id="rsLogEmpty">点上面的“看日志末尾”读取 <code>pipeline.log</code> 的最后 120 行。</p>
+  </article>
+</section>

@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# =====================================================================
+#  上游流程一键部署脚本（0-ccs / 1-read_segmentation / 2-split_QC / 3-demultiplex / 4-refine）
+#  项目: @@PROJECT@@    样本: @@SAMPLE@@
+#  生成: @@DATE@@  (easyFastAE)
+#
+#  做什么: 建目录 -> 写环境脚本 + 5 个单样本流程脚本 -> 检查输入和软件
+#  注意:   本脚本不会提交任何作业。每一步单独提交，按 0 -> 1 -> 2/3 -> 4 的顺序。
+# =====================================================================
+set -euo pipefail
+
+PROJECT="@@PROJECT@@"
+PROJECT_DIR="@@PROJECT_DIR@@"
+SAMPLE="@@SAMPLE@@"
+SUBBAM="@@SUBBAM@@"
+PRIMER="@@PRIMER@@"
+CDS="@@CDS@@"
+DEMUX_IN="@@DEMUX_IN@@"
+FL_BAM="@@FL_BAM@@"
+
+echo ">>> 1/4 建目录: $PROJECT_DIR"
+mkdir -p "$PROJECT_DIR/00.data" "$PROJECT_DIR/01.script" "$PROJECT_DIR/04.log" \
+         "$PROJECT_DIR/02.work/flnc/0-ccs" "$PROJECT_DIR/02.work/flnc/1-read_segmentation" \
+         "$PROJECT_DIR/02.work/flnc/2-split_QC" "$PROJECT_DIR/02.work/flnc/3-demultiplex" \
+         "$PROJECT_DIR/02.work/flnc/4-refine"
+cd "$PROJECT_DIR"
+
+echo ">>> 2/4 写 01.script/easyae_env.sh"
+cat > 01.script/easyae_env.sh <<'EASYAE_ENV_EOF'
+@@ENVFILE@@
+EASYAE_ENV_EOF
+
+echo ">>> 3/4 写 5 个流程脚本"
+cat > 01.script/run_ccs.sh <<'EASYAE_CCS_EOF'
+@@CCS@@
+EASYAE_CCS_EOF
+cat > 01.script/run_read_segmentation.sh <<'EASYAE_SEG_EOF'
+@@SEG@@
+EASYAE_SEG_EOF
+cat > 01.script/run_split_QC.sh <<'EASYAE_QC_EOF'
+@@QC@@
+EASYAE_QC_EOF
+cat > 01.script/run_demultiplex.sh <<'EASYAE_DEMUX_EOF'
+@@DEMUX@@
+EASYAE_DEMUX_EOF
+cat > 01.script/run_refine.sh <<'EASYAE_REFINE_EOF'
+@@REFINE@@
+EASYAE_REFINE_EOF
+chmod +x 01.script/run_ccs.sh 01.script/run_read_segmentation.sh 01.script/run_split_QC.sh \
+         01.script/run_demultiplex.sh 01.script/run_refine.sh
+
+echo ">>> 4/4 检查输入与软件"
+# shellcheck disable=SC1091
+source 01.script/easyae_env.sh
+fail=0
+ok()   { echo "  [正常] $*"; }
+note() { echo "  [提示] $*"; }
+miss() { echo "  [缺失] $*"; fail=1; }
+
+# ccs / skera / lima: 表单指定优先
+check_tool() {  # 用法: check_tool 名字 表单路径
+  local name="$1" custom="$2"
+  if [ -n "$custom" ]; then
+    if [ -x "$custom" ]; then ok "$name -> $custom ($("$custom" --version 2>&1 | head -1))"
+    else miss "表单里指定的 $name 不可执行: $custom"; fi
+  elif command -v "$name" >/dev/null 2>&1; then
+    ok "$name -> $(command -v "$name") ($("$name" --version 2>&1 | head -1))"
+  else
+    miss "找不到 $name（可在表单里指定路径）"
+  fi
+}
+check_tool ccs   "@@CCS_BIN@@"
+check_tool skera "@@SKERA_BIN@@"
+check_tool lima  "@@LIMA_PATH@@"
+for c in isoseq pbmm2 samtools bedtools; do
+  if command -v "$c" >/dev/null 2>&1; then ok "$c -> $(command -v "$c")"; else miss "找不到命令: $c"; fi
+done
+LIMA_VER=""
+if [ -n "@@LIMA_PATH@@" ] && [ -x "@@LIMA_PATH@@" ]; then LIMA_VER="$("@@LIMA_PATH@@" --version 2>&1 | head -1 | tr -dc '0-9.')"
+elif command -v lima >/dev/null 2>&1; then LIMA_VER="$(lima --version 2>&1 | head -1 | tr -dc '0-9.')"; fi
+case "$LIMA_VER" in
+  2.[0-9]|2.10*) note "lima $LIMA_VER 较老：处理新版 Revio BAM 可能崩溃，建议 >=2.11" ;;
+esac
+
+if [ -n "@@CPHASING@@" ] && [ -x "@@CPHASING@@" ]; then
+  ok "bam2fasta -> @@CPHASING@@ (cphasing-rs)"
+elif command -v cphasing-rs >/dev/null 2>&1; then
+  ok "bam2fasta -> $(command -v cphasing-rs) (cphasing-rs)"
+elif command -v bam2fasta >/dev/null 2>&1; then
+  ok "bam2fasta -> $(command -v bam2fasta) (pbtk)"
+else
+  note "没找到 cphasing-rs / bam2fasta, 4-refine 会退回 samtools fasta"
+fi
+
+check_file() {  # 用法: check_file 标签 路径 是否必需(1/0)
+  local label="$1" path="$2" required="$3"
+  if [ -z "$path" ]; then
+    if [ "$required" = "1" ]; then miss "$label 没有填写"; else note "$label 没有填写"; fi
+  elif [ ! -s "$path" ]; then
+    if [ "$required" = "1" ]; then miss "$label 不存在或为空: $path"; else note "$label 不存在: $path"; fi
+  else
+    ok "$label $(du -hL "$path" 2>/dev/null | cut -f1)  $path"
+  fi
+}
+check_file "subreads BAM (0-ccs 输入)"  "@@SUBBAM@@"   0
+check_file "引物/adapters FASTA"        "@@PRIMER@@"   1
+check_file "参考 CDS (2-split_QC)"      "@@CDS@@"      0
+check_file "3-demultiplex 输入"         "@@DEMUX_IN@@" 0
+check_file "FL BAM (4-refine 输入)"     "@@FL_BAM@@"   0
+
+if [ -s "@@SUBBAM@@" ] && [ ! -s "@@SUBBAM@@.pbi" ]; then
+  note "没有找到 @@SUBBAM@@.pbi: ccs 读 BAM 通常需要 .pbi 索引"
+fi
+
+echo
+echo ">>> 目录结构"
+find . -maxdepth 3 -type d | sort | sed 's/^/    /'
+echo
+if [ "$fail" -ne 0 ]; then
+  echo "检查没有通过，请先处理上面标有 [缺失] 的项目。"
+  exit 1
+fi
+echo "检查通过。按顺序提交（每一步跑完再提交下一步）:"
+echo "  sbatch 01.script/run_ccs.sh                 # 0-ccs               subreads -> ccs.bam"
+echo "  sbatch 01.script/run_read_segmentation.sh   # 1-read_segmentation ccs.bam -> segmented.bam"
+echo "  sbatch 01.script/run_split_QC.sh            # 2-split_QC          segmented.bam -> 覆盖度"
+echo "  sbatch 01.script/run_demultiplex.sh         # 3-demultiplex      segmented.bam -> fl.bam"
+echo "  sbatch 01.script/run_refine.sh              # 4-refine           fl.bam -> flnc.fasta"

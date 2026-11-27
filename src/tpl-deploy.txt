@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# =====================================================================
+#  Allele-Express_mod 一键部署脚本
+#  项目:   @@PROJECT@@
+#  样本:   @@SAMPLE@@
+#  生成:   @@DATE@@  (easyFastAE)
+#
+#  做什么: 建目录 -> 写 config.ini / 环境脚本 / 运行脚本 / 提交脚本
+#          -> 检查软件、R 包、参考数据、分隔符 -> 预览提交命令
+#  注意:   本脚本不会提交任何作业。确认预览无误后再运行
+#          bash 01.script/submit.sh --go
+# =====================================================================
+set -euo pipefail
+
+PROJECT="@@PROJECT@@"
+PROJECT_DIR="@@PROJECT_DIR@@"
+ALLELE_HOME="@@ALLELE_HOME@@"
+SAMPLE="@@SAMPLE@@"
+
+echo ">>> 1/6 建目录: $PROJECT_DIR"
+mkdir -p "$PROJECT_DIR/00.data" "$PROJECT_DIR/01.script" "$PROJECT_DIR/02.work" \
+         "$PROJECT_DIR/03.result/01.express/table" "$PROJECT_DIR/03.result/01.express/figure" \
+         "$PROJECT_DIR/04.log"
+cd "$PROJECT_DIR"
+
+echo ">>> 2/6 写 01.script/config.ini"
+cat > 01.script/config.ini <<'EASYAE_CONFIG_EOF'
+@@CONFIG@@
+EASYAE_CONFIG_EOF
+
+echo ">>> 3/6 写 01.script/easyae_env.sh"
+cat > 01.script/easyae_env.sh <<'EASYAE_ENV_EOF'
+@@ENVFILE@@
+EASYAE_ENV_EOF
+
+echo ">>> 4/6 写运行脚本和提交脚本"
+cat > 01.script/run_alleleexpress.sh <<'EASYAE_RUN_EOF'
+@@RUN@@
+EASYAE_RUN_EOF
+cat > 01.script/submit.sh <<'EASYAE_SUBMIT_EOF'
+@@SUBMIT@@
+EASYAE_SUBMIT_EOF
+cat > 01.script/plot_read_lengths.py <<'EASYAE_READLEN_EOF'
+@@READLEN_PY@@
+EASYAE_READLEN_EOF
+chmod +x 01.script/run_alleleexpress.sh 01.script/submit.sh
+
+echo ">>> 5/6 检查环境与数据"
+# shellcheck disable=SC1091
+source 01.script/easyae_env.sh
+fail=0
+ok()   { echo "  [正常] $*"; }
+note() { echo "  [提示] $*"; }
+miss() { echo "  [缺失] $*"; fail=1; }
+
+for c in python Rscript minimap2 samtools bedtools mmseqs; do
+  if command -v "$c" >/dev/null 2>&1; then ok "$c -> $(command -v "$c")"; else miss "找不到命令: $c"; fi
+done
+
+if python - <<'EASYAE_PY_EOF'
+import sys
+mods = []
+for m in ("pandas", "numpy", "pysam"):
+    try:
+        __import__(m)
+        mods.append(m)
+    except Exception as e:
+        print("  [缺失] python 包 %s (%s)" % (m, e))
+        sys.exit(1)
+print("  [正常] python 包: " + ", ".join(mods))
+EASYAE_PY_EOF
+then :; else fail=1; fi
+
+if Rscript -e 'suppressPackageStartupMessages(library(GenomicFeatures))' >/dev/null 2>&1; then
+  ok "R 包 GenomicFeatures"
+else
+  miss "R 包 GenomicFeatures 不可用 (自己跑 Rscript -e 'library(GenomicFeatures)' 看报错)"
+fi
+
+check_file() {  # 用法: check_file 标签 路径 是否必需(1/0)
+  local label="$1" path="$2" required="$3"
+  if [ -z "$path" ]; then
+    if [ "$required" = "1" ]; then miss "$label 没有填写"; else note "$label 没有填写"; fi
+  elif [ ! -s "$path" ]; then
+    if [ "$required" = "1" ]; then miss "$label 不存在或为空: $path"; else note "$label 不存在: $path"; fi
+  else
+    ok "$label $(du -h "$path" 2>/dev/null | cut -f1)  $path"
+  fi
+}
+check_file "参考 GTF"            "@@REF_GTF@@"        1
+check_file "参考转录本 FASTA"    "@@REF_TRANSCRIPT@@" 1
+check_file "FLNC reads FASTA"    "@@FLNC@@"           1
+check_file "参考 CDS"   "@@REF_CDS@@"        0
+check_file "参考基因组" "@@REF_GENOME@@"     0
+
+if [ -s "$ALLELE_HOME/scripts/run.py" ]; then
+  ok "主程序 $ALLELE_HOME/scripts/run.py"
+else
+  miss "找不到 $ALLELE_HOME/scripts/run.py (Allele-Express_mod 安装目录填错?)"
+fi
+if [ -s "@@RSCRIPT_PATH@@/prepare_gtf.R" ]; then
+  ok "R 脚本 @@RSCRIPT_PATH@@/prepare_gtf.R"
+else
+  miss "缺少 @@RSCRIPT_PATH@@/prepare_gtf.R (第 1 步建同源组时要用)"
+fi
+if [ -s "@@RSCRIPT_PATH@@/gene_len.R" ]; then
+  ok "R 脚本 @@RSCRIPT_PATH@@/gene_len.R"
+else
+  note "缺少 @@RSCRIPT_PATH@@/gene_len.R (只有 norm.py 那条路线才用, 主流程不需要)"
+fi
+
+if [ -n "@@DELIMITER@@" ] && [ -s "@@REF_GTF@@" ]; then
+  names=$(awk -F'\t' '!/^#/ && NF>=9 {print $1}' "@@REF_GTF@@" | sort -u | head -n 50)
+  n_all=$(printf '%s\n' "$names" | grep -c . || true)
+  n_hit=$(printf '%s\n' "$names" | grep -cF -- "@@DELIMITER@@" || true)
+  echo "  GTF 前 $n_all 个序列名里, $n_hit 个包含分隔符 '@@DELIMITER@@':"
+  printf '%s\n' "$names" | head -n 8 | sed 's/^/      /'
+  if [ "$n_hit" -gt 0 ]; then
+    ok "分隔符与 GTF 命名一致"
+  else
+    note "没有序列名包含 '@@DELIMITER@@'，同源分组可能只得到 1 组 (除非每条序列本来就独立)"
+  fi
+fi
+
+if [ -f "02.work/express_out/homoeologous_groups.ok" ]; then
+  note "02.work/express_out/homoeologous_groups.ok 已存在: 运行时跳过 mmseqs+minimap2 预比对, 复用现有 homoeologous_groups/"
+fi
+
+# SLURM 每个分区的每核内存有上限, --mem 超过 上限×核数 会被 sbatch 直接拒绝。
+# 这里在提交前先算一遍, 免得等到提交才看到 "too much memory was requested"。
+if [ "@@SCHED@@" = "slurm" ] && [ "@@MEMORY@@" -gt 0 ] && [ "@@THREADS@@" -gt 0 ]; then
+  _sbatch="$(command -v sbatch 2>/dev/null || true)"
+  if [ -z "$_sbatch" ]; then
+    for d in /opt/gridview/slurm/bin /opt/slurm/bin /usr/local/slurm/bin; do
+      [ -x "$d/sbatch" ] && { _sbatch="$d/sbatch"; break; }
+    done
+  fi
+  if [ -n "$_sbatch" ]; then
+    _scontrol="$(dirname "$_sbatch")/scontrol"
+    _part="@@QUEUE@@"
+    _lim=""
+    if [ -n "$_part" ] && [ -x "$_scontrol" ]; then
+      _lim="$("$_scontrol" show partition "$_part" 2>/dev/null \
+              | tr ' ' '\n' | awk -F= '/^(Max|Def)MemPerCPU=/{v=$2} END{if (v != "") print v}')"
+    fi
+    if [ -n "$_lim" ] && [ "$_lim" -gt 0 ] 2>/dev/null; then
+      _need=$(( @@MEMORY@@ * 1024 / @@THREADS@@ ))
+      if [ "$_need" -gt "$_lim" ]; then
+        _maxg=$(( _lim * @@THREADS@@ / 1024 ))
+        _mint=$(( (@@MEMORY@@ * 1024 + _lim - 1) / _lim ))
+        miss "内存 @@MEMORY@@G / @@THREADS@@ 核 = ${_need}M/核，超过队列 '$_part' 的每核上限 ${_lim}M，sbatch 会拒绝。把内存改成 ≤${_maxg}G，或把线程数改成 ≥${_mint}"
+      else
+        ok "内存配比 ${_need}M/核 ≤ 队列 '$_part' 每核上限 ${_lim}M"
+      fi
+    elif [ -n "$_part" ]; then
+      note "没读到队列 '$_part' 的每核内存上限（队列名可能写错，或该集群按节点分配内存）"
+    fi
+  fi
+fi
+
+echo
+echo ">>> 6/6 目录结构"
+find . -maxdepth 2 -type d | sort | sed 's/^/    /'
+echo
+echo ">>> 预览提交命令 (还没有提交)"
+bash 01.script/submit.sh || true
+echo
+if [ "$fail" -ne 0 ]; then
+  echo "检查没有通过，请先处理上面标有 [缺失] 的项目。"
+  exit 1
+fi
+echo "检查通过。下一步:  cd \"$PROJECT_DIR\" && bash 01.script/submit.sh --go"

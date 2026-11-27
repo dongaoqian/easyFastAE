@@ -1,0 +1,67 @@
+<section id="v-setup" class="view" hidden>
+  <div class="pagehead">
+    <div>
+      <p class="eyebrow">Setup</p>
+      <h1>环境与测试</h1>
+      <p class="lede">在本机生成安装脚本，经 SSH 到服务器上建 conda 环境；或者生成一份微型数据，
+        真跑一遍 5-express，确认环境确实能用。两个动作都在服务器上后台执行，日志实时回传。</p>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="step-h"><span class="n">0</span><h2>共用设置</h2></div>
+    <div class="fields">
+      <div class="field"><label for="st_sel">服务器</label><select id="st_sel"></select></div>
+      <div class="field"><label for="st_workDir">工作目录</label>
+        <input id="st_workDir" spellcheck="false" placeholder="/public/home/you/easyfastae_setup">
+        <span class="hint">安装日志和自检数据都放在 <code>&lt;workDir&gt;/.easyfastae_setup/</code>。</span></div>
+      <div class="field wide"><label for="st_alleleHome">Allele-Express 安装目录</label>
+        <input id="st_alleleHome" spellcheck="false" placeholder="/public/home/you/software/Allele-Express_mod">
+        <span class="hint">自检会调用里面的 <code>scripts/run.py</code>；安装只用来最后做验证，可以留空。</span></div>
+      <div class="field"><label for="st_envName">conda 环境名</label><input id="st_envName" spellcheck="false" placeholder="Allele-Express"></div>
+      <div class="field"><label for="st_threads">自检线程数</label><input id="st_threads" spellcheck="false" value="2"></div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-bottom:18px"><div class="checks" id="st_checks"></div></section>
+
+  <div class="cols">
+    <section class="card">
+      <div class="cl-top"><h2>一键安装运行环境</h2><span class="chip" id="st_instChip">未开始</span></div>
+      <div class="fields">
+        <div class="field"><label for="st_method">安装方式</label>
+          <select id="st_method">
+            <option value="auto">自动（micromamba → mamba → conda）</option>
+            <option value="micromamba">micromamba</option>
+            <option value="mamba">mamba</option>
+            <option value="conda">conda</option>
+          </select></div>
+        <div class="field"><label for="st_python">Python 版本</label><input id="st_python" spellcheck="false" value="3.10"></div>
+      </div>
+      <div class="field sp"><label for="st_envDir">环境目录（可选，填了就建在指定路径）</label>
+        <input id="st_envDir" spellcheck="false" placeholder="/public/home/you/envs/easyfastae">
+        <span class="hint">留空则按环境名建在 mamba/conda 的 envs 目录里。</span></div>
+      <label class="check sp"><input type="checkbox" id="st_recreate">
+        <span>环境已存在时先删除再重建</span></label>
+      <p class="hint">会删掉同名/同路径的 conda 环境，谨慎勾选。</p>
+      <p class="hint">安装内容：python、pandas/numpy/pysam/matplotlib/seaborn/tqdm、mmseqs2、minimap2、samtools、
+        bedtools、r-base、GenomicFeatures、tidyverse、data.table。首次安装通常 10–30 分钟。</p>
+      <div class="ag-btns">
+        <button type="button" class="btn primary" id="st_install">生成并开始安装</button>
+        <button type="button" class="btn" id="st_installPreview">查看脚本</button>
+      </div>
+      <pre class="rlog" id="st_installLog" hidden></pre>
+    </section>
+
+    <section class="card">
+      <div class="cl-top"><h2>生成测试数据并自检</h2><span class="chip" id="st_testChip">未开始</span></div>
+      <p class="hint">会生成 2 个同源组、12 个基因、300 条模拟 FLNC reads，写成一份 config.ini，
+        然后用 <code>run.py</code> 真跑一遍 5-express，检查四张表都产出了。不依赖任何外部数据。</p>
+      <div class="ag-btns">
+        <button type="button" class="btn primary" id="st_selftest">运行自检</button>
+      </div>
+      <pre class="rlog" id="st_testLog" hidden></pre>
+      <div id="st_result"></div>
+    </section>
+  </div>
+</section>

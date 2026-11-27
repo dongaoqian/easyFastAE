@@ -1,0 +1,49 @@
+<section id="v-assistant" class="view" hidden>
+  <div class="pagehead">
+    <div>
+      <p class="eyebrow">AI</p>
+      <h1>AI 助手</h1>
+      <p class="lede">用一句话填好表单，让 DeepSeek 帮你检查环境、读日志找原因，或者一键跑完整流程：部署、提交、监控、
+        失败后修正重试。每个会改动服务器的步骤都要你点“批准”。</p>
+    </div>
+  </div>
+
+  <div class="callout" id="agStatic" hidden>
+    <b>这里需要运行 easyFastAE 程序。</b>AI 助手要登录你的服务器并调用 DeepSeek，网页预览里只能看看界面。
+  </div>
+
+  <div class="ag-grid">
+    <section class="card ag-side">
+      <h2>告诉我要做什么</h2>
+      <div class="field"><label for="ag_sel">服务器</label><select id="ag_sel"></select></div>
+      <div class="field sp"><label for="ag_text">用一句话描述你的数据和服务器</label>
+        <textarea id="ag_text" rows="4" spellcheck="false"
+          placeholder="项目 at_ase，参考在 /data/ref/A.genes.gtf 和 /data/ref/A.trans.fasta，FLNC 在 /data/A.flnc.fasta，用 slurm 的 AMD_9654 队列，64G 内存"></textarea>
+        <span class="hint">这段话会发给 DeepSeek 来填表；正在填的表单会一起带上，但“额外环境命令”不会发出去。</span></div>
+      <div class="ag-actions">
+        <button type="button" id="ag_fill" class="btn">① 填表单</button>
+        <button type="button" id="ag_env" class="btn">② 检查环境</button>
+        <button type="button" id="ag_diag" class="btn">③ 诊断最近一次</button>
+        <button type="button" id="ag_auto" class="btn primary">④ 一键跑完整流程</button>
+        <button type="button" id="ag_stop" class="btn armed" hidden>停止</button>
+      </div>
+      <div class="note ag-note">
+        <b>AI 能做什么、不能做什么</b>
+        <ul>
+          <li>AI 只负责“填表单字段”和“读日志给建议”，输出会先经过白名单校验，不会变成命令；
+              填表也改不了“额外环境命令”。</li>
+          <li>真正在服务器上执行的，只有本工具生成的脚本：部署、提交、查看状态、读摘要。</li>
+          <li>诊断时只发最近几个日志的末尾几十行，密码、Key、邮箱会先打码。</li>
+          <li>全流程最多自动修正重试 2 次，之后停下来等你处理。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card ag-main">
+      <div class="cl-top"><h2>执行记录</h2><button type="button" class="btn" id="ag_clear">清空</button></div>
+      <div id="ag_log" class="ag-log" aria-live="polite">
+        <p class="muted" id="ag_empty">还没有任务。左边选一个开始。</p>
+      </div>
+    </section>
+  </div>
+</section>

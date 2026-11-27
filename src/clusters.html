@@ -1,0 +1,73 @@
+<section id="v-clusters" class="view" hidden>
+  <div class="pagehead">
+    <div>
+      <p class="eyebrow">Clusters</p>
+      <h1>集群连接</h1>
+      <p class="lede">保存常用的 SSH 连接，流程生成和结果页可以直接复用。密码/私钥用 Fernet 加密后保存在本机
+        <code>~/.easyae/</code>；第一次连接会记录服务器指纹，之后指纹变化就拒绝连接。</p>
+    </div>
+    <button type="button" id="btnAddCluster" class="btn primary big">添加连接</button>
+  </div>
+
+  <div id="clustersStatic" class="callout" hidden>
+    <b>这里需要运行 easyFastAE 程序。</b>网页本身没有办法登录服务器，密码和私钥也不应该放在网页里。
+    在你的电脑上运行 <code>python app.py</code>，再用浏览器打开 <code>http://127.0.0.1:8766</code> 就能使用本页。
+  </div>
+
+  <div id="clusterList" class="clusters"></div>
+</section>
+
+<div class="modal" id="clusterModal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+    <div class="dlg-h">
+      <div><p class="eyebrow">SSH</p><h2 id="cmTitle">添加连接</h2></div>
+      <button type="button" class="x" data-close aria-label="关闭">×</button>
+    </div>
+    <form class="dlg-b" id="clusterForm" autocomplete="off" onsubmit="return false">
+      <div class="fields">
+        <div class="field"><label for="cf_name">名称</label><input id="cf_name" placeholder="实验室集群"></div>
+        <div class="field"><label for="cf_scheduler">调度系统</label>
+          <select id="cf_scheduler">
+            <option value="slurm">SLURM</option><option value="sge">SGE</option>
+            <option value="pbs">PBS</option><option value="local">直接运行</option>
+          </select></div>
+        <div class="field"><label for="cf_host">主机</label><input id="cf_host" spellcheck="false" placeholder="10.0.0.5"></div>
+        <div class="field"><label for="cf_port">端口</label><input id="cf_port" value="22"></div>
+        <div class="field"><label for="cf_user">用户名</label><input id="cf_user" spellcheck="false"></div>
+        <div class="field"><label for="cf_auth">认证</label>
+          <select id="cf_auth"><option value="password">密码</option><option value="key">私钥</option></select></div>
+      </div>
+
+      <div class="field sp" id="cf_pwBox">
+        <label for="cf_password">密码</label>
+        <input id="cf_password" type="password" autocomplete="new-password">
+        <span class="hint" id="cf_pwHint"></span>
+      </div>
+      <div class="field sp" id="cf_keyBox" hidden>
+        <label for="cf_key">私钥（粘贴内容）</label>
+        <textarea id="cf_key" rows="5" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
+        <label for="cf_pass" style="margin-top:8px">私钥口令（没有口令就留空）</label>
+        <input id="cf_pass" type="password" autocomplete="new-password">
+        <span class="hint" id="cf_keyHint"></span>
+      </div>
+
+      <div class="fields sp">
+        <div class="field"><label for="cf_workdir">工作路径</label>
+          <input id="cf_workdir" spellcheck="false" placeholder="/public/home/you/ase_runs">
+          <span class="hint">所有上传和运行都限制在它之内；不存在时部署会创建。</span></div>
+        <div class="field"><label for="cf_queue">队列 / 分区</label><input id="cf_queue" spellcheck="false"></div>
+        <div class="field"><label for="cf_home">Allele-Express 目录</label>
+          <input id="cf_home" spellcheck="false" placeholder="/public/home/you/software/Allele-Express_mod">
+          <span class="hint">测试连接时会检查里面的 <code>scripts/run.py</code>。</span></div>
+        <div class="field"><label for="cf_env">conda 环境名</label>
+          <input id="cf_env" spellcheck="false" placeholder="Allele-Express">
+          <span class="hint">测试连接时会确认这个环境在这台机器上。</span></div>
+      </div>
+
+      <label class="check sp" id="cf_resetBox" hidden><input type="checkbox" id="cf_reset">
+        <span>重新记录服务器指纹<br><span class="hint">只在服务器重装、或你确认换了机器后勾选。</span></span></label>
+      <p class="form-err" id="cf_err" role="alert" hidden></p>
+      <div class="dlg-f"><button type="button" class="btn" data-close>取消</button><button type="submit" class="btn primary" id="cf_save">保存</button></div>
+    </form>
+  </div>
+</div>

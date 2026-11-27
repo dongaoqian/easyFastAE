@@ -1,0 +1,67 @@
+# =====================================================================
+#  Allele-Express_mod 配置
+#  项目: @@PROJECT@@
+#  生成: @@DATE@@  (easyFastAE)
+#
+#  说明: 当前版本的 MAS_workflow.py 只实现了 ref_transcript_quant(5-express)。
+#        下面 [module_availability] 里的其他模块即使改成 true 也不会执行;
+#        这些段保留是为了和官方 config.ini 保持同构。
+#  只有这几个键会被读取:
+#        [ref_data] ref_gtf / ref_transcript
+#        [5-express] threads / delimiter / flnc_fa_file / r_script_path
+# =====================================================================
+
+[module_availability]
+subreads_to_hifi = false
+read_segmentation = false
+split_QC = false
+demultiplex = false
+refine = false
+ref_transcript_quant = true
+
+[ref_data]
+ref_cds = @@REF_CDS@@
+ref_genome = @@REF_GENOME@@
+ref_gtf = @@REF_GTF@@
+ref_transcript = @@REF_TRANSCRIPT@@
+
+[0-ccs]
+minPasses = 1
+minLength = 300
+minSnr = 4
+maxLength = 10000
+minrq = 0.9
+threads = @@THREADS@@
+input_file = ""
+user_parameters =
+
+[1-read_segmentation]
+primer_file = ""
+input_file = ""
+threads = @@THREADS@@
+
+[2-split_QC]
+threads = @@THREADS@@
+cds_sample_number = 50000
+
+[3-demultiplex]
+input_file =
+primer_file2 =
+threads = @@THREADS@@
+user_parameters =
+
+[4-refine]
+input_file =
+primer_file2 =
+threads = @@THREADS@@
+min_polya_length = 20
+minrq = -1
+
+[5-express]
+threads = @@THREADS@@
+delimiter = @@DELIMITER@@
+sampling_proportions = "@@SAMPLING@@"
+flnc_fa_file = @@FLNC@@
+# 注意: 本版本(MAS_workflow.py)不读取这一项, mmseqs 必须能从 PATH 调用。
+mmseqs2_env_path = @@MMSEQS@@
+r_script_path = @@RSCRIPT_PATH@@

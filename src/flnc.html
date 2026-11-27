@@ -1,0 +1,145 @@
+<section id="v-flnc" class="view" hidden>
+  <div class="pagehead">
+    <div>
+      <p class="eyebrow">Step 0–4 · 上游</p>
+      <h1>上游流程（raw → FLNC）</h1>
+      <p class="lede">五步各自是<b>独立的单样本脚本</b>：<b>0-ccs</b> 把 subreads 做成 HiFi，
+        <b>1-read_segmentation</b> 用 skera 拆 MAS 连接，<b>2-split_QC</b> 比对参考 CDS 看覆盖度，
+        <b>3-demultiplex</b> 用 lima 去引物拆 barcode，<b>4-refine</b> 去 polyA 并转 FASTA。
+        最后得到的 FLNC FASTA 直接填到「流程生成 → FLNC reads FASTA」。</p>
+    </div>
+  </div>
+
+  <div class="grid">
+    <form id="flncForm" class="form" autocomplete="off" onsubmit="return false">
+      <div class="demo">
+        <span>一个项目对一个样本；没有 subreads 也可以从第 1 或第 3 步开始（把对应输入指向已有的 BAM）。</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn" id="btnFlncExample">填入示例</button>
+          <button type="button" class="btn" id="btnFlncClear">清空</button>
+        </span>
+      </div>
+
+      <section class="card">
+        <div class="step-h"><span class="n">1</span><h2>项目与软件环境</h2></div>
+        <div class="fields">
+          <div class="field"><label for="fn_project">项目名</label>
+            <input id="fn_project" spellcheck="false" placeholder="flnc_B2-Y-1">
+            <span class="hint">目录：<code>工作目录/项目名/</code>。建议按样本命名。</span></div>
+          <div class="field wide"><label for="fn_workDir">工作目录</label>
+            <input id="fn_workDir" spellcheck="false" placeholder="/public/home/you/ase_runs">
+            <span class="hint">服务器上的绝对路径；所有上传和运行都限制在它之内。</span></div>
+          <div class="field"><label for="fn_envName">conda 环境名</label>
+            <input id="fn_envName" spellcheck="false" placeholder="Allele-Express">
+            <span class="hint">环境里需要有 <code>ccs</code>、<code>skera</code>、<code>pbmm2</code>、<code>lima</code>、<code>isoseq</code>、<code>samtools</code>、<code>bedtools</code>。</span></div>
+        </div>
+        <div class="fields one">
+          <div class="field"><label for="fn_preCmd">额外环境命令（可选）</label>
+            <textarea id="fn_preCmd" rows="2" style="min-height:56px" spellcheck="false" placeholder="export PATH=/opt/cphasing/bin:$PATH"></textarea>
+            <span class="hint">需要 <code>module load</code> 或额外 PATH 时写在这里，每行一条，会原样写进脚本。</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="step-h"><span class="n">2</span><h2>样本与输入</h2></div>
+        <div class="fields">
+          <div class="field"><label for="fn_sampleName">样本名</label>
+            <input id="fn_sampleName" spellcheck="false" placeholder="B2-Y-1">
+            <span class="hint">决定输出文件名：<code>&lt;样本&gt;.fl.bam</code>、<code>&lt;样本&gt;.flnc.fasta</code>。</span></div>
+        </div>
+        <div class="fields">
+          <div class="field wide"><label for="fn_subreadsBam">subreads BAM（0-ccs 输入，可选）</label>
+            <input id="fn_subreadsBam" spellcheck="false" placeholder="/path/B2-Y-1.subreads.bam">
+            <span class="hint">原始 subreads；同目录最好有 <code>.pbi</code>。没有 subreads 就留空，从第 1 或第 3 步开始。</span></div>
+          <div class="field wide"><label for="fn_primerFa">引物 / adapters FASTA（必需）</label>
+            <input id="fn_primerFa" spellcheck="false" placeholder="/path/mas_primers.fasta">
+            <span class="hint">1-read_segmentation 用它做 skera 的 adapters，3/4 用它做 lima / refine 的引物。</span></div>
+          <div class="field wide"><label for="fn_refCds">参考 CDS（2-split_QC 用）</label>
+            <input id="fn_refCds" spellcheck="false" placeholder="/path/A.cds.fasta">
+            <span class="hint">对应 config 里的 <code>[ref_data] ref_cds</code>。留空则跳过 2-split_QC。</span></div>
+          <div class="field wide"><label for="fn_segIn">1-read_segmentation 输入（留空 = 0-ccs 的 ccs.bam）</label>
+            <input id="fn_segIn" spellcheck="false" placeholder="留空 = 02.work/flnc/0-ccs/ccs.bam">
+            <span class="hint">没有 subreads / 想直接切现成的 HiFi BAM 时填这里。</span></div>
+          <div class="field wide"><label for="fn_qcIn">2-split_QC 输入（留空 = 1 的 segmented.bam）</label>
+            <input id="fn_qcIn" spellcheck="false" placeholder="留空 = 02.work/flnc/1-read_segmentation/segmented.bam">
+            <span class="hint">只想对某个已有的 segmented.bam 做覆盖度统计时填这里。</span></div>
+          <div class="field wide"><label for="fn_demuxIn">3-demultiplex 输入（留空 = 1 的 segmented.bam）</label>
+            <input id="fn_demuxIn" spellcheck="false" placeholder="留空 = 02.work/flnc/1-read_segmentation/segmented.bam">
+            <span class="hint">只有 split reads、没有跑 0–1 时，把这里指到那个 BAM。</span></div>
+          <div class="field wide"><label for="fn_flBam">4-refine 输入（留空 = 3 的产物）</label>
+            <input id="fn_flBam" spellcheck="false" placeholder="留空 = 02.work/flnc/3-demultiplex/<样本>.fl.bam">
+            <span class="hint">要 refine 别人的 <code>.fl.bam</code> 时填这里。</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="step-h"><span class="n">3</span><h2>运行参数</h2></div>
+        <div class="fields">
+          <div class="field"><label for="fn_threads">线程数</label><input id="fn_threads" spellcheck="false">
+            <span class="hint">五步都用它。</span></div>
+          <div class="field"><label for="fn_memory">内存（GB）</label><input id="fn_memory" spellcheck="false">
+            <span class="hint">不能超过「线程数 × 队列每核上限」。</span></div>
+          <div class="field"><label for="fn_time">时限</label><input id="fn_time" spellcheck="false" placeholder="24:00:00"></div>
+          <div class="field"><label for="fn_scheduler">调度系统</label>
+            <select id="fn_scheduler">
+              <option value="slurm">SLURM（sbatch）</option>
+              <option value="sge">SGE（qsub）</option>
+              <option value="pbs">PBS（qsub）</option>
+              <option value="local">直接运行</option>
+            </select></div>
+          <div class="field"><label for="fn_queue">队列 / 分区</label><input id="fn_queue" spellcheck="false"></div>
+        </div>
+        <details class="adv">
+          <summary>0-ccs 参数（对应 config 的 [0-ccs]）</summary>
+          <div class="fields">
+            <div class="field"><label for="fn_ccsMinPasses">minPasses</label><input id="fn_ccsMinPasses" spellcheck="false"></div>
+            <div class="field"><label for="fn_ccsMinLength">minLength</label><input id="fn_ccsMinLength" spellcheck="false"></div>
+            <div class="field"><label for="fn_ccsMinSnr">minSnr</label><input id="fn_ccsMinSnr" spellcheck="false"></div>
+            <div class="field"><label for="fn_ccsMaxLength">maxLength</label><input id="fn_ccsMaxLength" spellcheck="false"></div>
+            <div class="field"><label for="fn_ccsMinRq">minRq</label><input id="fn_ccsMinRq" spellcheck="false"></div>
+            <div class="field wide"><label for="fn_ccsUserParams">额外参数（user_parameters）</label>
+              <input id="fn_ccsUserParams" spellcheck="false" placeholder="例如 --top-passes 40">
+              <span class="hint">原样放在输入文件之前；不能包含 shell 元字符。</span></div>
+          </div>
+          <p class="hint">上游 config 用的是 ccs 3.x 写法（<code>--noPolish/--minPasses/--minSnr/--logFile/--reportFile</code>），
+            生成时会映射到 ccs 6.x 的 <code>--skip-polish/--min-passes/--min-snr/--log-file/--report-file</code>。</p>
+        </details>
+        <div class="fields sp">
+          <div class="field wide"><label for="fn_ccsBin">ccs 路径（可选）</label>
+            <input id="fn_ccsBin" spellcheck="false" placeholder="留空 = PATH 里的 ccs"></div>
+          <div class="field wide"><label for="fn_skeraBin">skera 路径（可选）</label>
+            <input id="fn_skeraBin" spellcheck="false" placeholder="留空 = PATH 里的 skera"></div>
+          <div class="field wide"><label for="fn_limaPath">lima 路径（可选）</label>
+            <input id="fn_limaPath" spellcheck="false" placeholder="留空 = PATH 里的 lima">
+            <span class="hint">新版 Revio BAM 需要 lima ≥ 2.11；本集群 <code>~/software/bin/lima</code> 是 2.12，环境里的是 2.9（读新 BAM 会崩）。</span></div>
+          <div class="field wide"><label for="fn_cphasing">bam2fasta 用的 cphasing-rs（可选）</label>
+            <input id="fn_cphasing" spellcheck="false" placeholder="/public/home/you/software/CPhasing_v0.3.2/bin/cphasing-rs">
+            <span class="hint">留空则依次尝试 <code>cphasing-rs</code>、<code>bam2fasta</code>，都没有就用 <code>samtools fasta</code>。</span></div>
+        </div>
+        <label class="check sp"><input type="checkbox" id="fn_requirePolya">
+          <span>4-refine 要求有 poly(A) 尾（<code>--require-polya</code>）<br>
+          <span class="hint">和原来的多样本脚本一致；关掉会保留没有 polyA 的 reads。</span></span></label>
+      </section>
+    </form>
+
+    <aside class="card out" aria-label="上游流程脚本">
+      <div class="checks" id="pFlnc-checks"></div>
+      <div class="tabs" role="tablist" id="flncTabs">
+        <button class="tab" role="tab" data-tab="deploy" aria-selected="true">部署脚本</button>
+        <button class="tab" role="tab" data-tab="ccs" aria-selected="false">0-ccs</button>
+        <button class="tab" role="tab" data-tab="seg" aria-selected="false">1-segmentation</button>
+        <button class="tab" role="tab" data-tab="qc" aria-selected="false">2-split_QC</button>
+        <button class="tab" role="tab" data-tab="demux" aria-selected="false">3-demultiplex</button>
+        <button class="tab" role="tab" data-tab="refine" aria-selected="false">4-refine</button>
+        <button class="tab" role="tab" data-tab="cluster" aria-selected="false">部署到集群</button>
+      </div>
+      <div class="panel" id="pFlnc-deploy" role="tabpanel"></div>
+      <div class="panel" id="pFlnc-ccs" role="tabpanel" hidden></div>
+      <div class="panel" id="pFlnc-seg" role="tabpanel" hidden></div>
+      <div class="panel" id="pFlnc-qc" role="tabpanel" hidden></div>
+      <div class="panel" id="pFlnc-demux" role="tabpanel" hidden></div>
+      <div class="panel" id="pFlnc-refine" role="tabpanel" hidden></div>
+      <div class="panel" id="pFlnc-cluster" role="tabpanel" hidden></div>
+    </aside>
+  </div>
+</section>

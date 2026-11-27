@@ -1,0 +1,77 @@
+# =====================================================================
+#  easyFastAE 生成的环境脚本: 由 run_alleleexpress.sh / deploy 脚本 source
+#  作用: 让计算节点上的 python / Rscript / mmseqs / minimap2 都能找到
+# =====================================================================
+
+# ---------- 1. 用户自定义命令 (表单里的“额外环境命令”) ----------
+@@PRE_CMD@@
+
+# ---------- 2. 找 conda 类环境管理器 (不依赖 .bashrc 初始化) ----------
+_easyae_find() {
+  local n="$1" hint="${2:-}" p d f x
+  p="$(type -P "$n" 2>/dev/null)" && [ -f "$p" ] && { printf '%s\n' "$p"; return 0; }
+  [ -n "$hint" ] && [ -f "$hint" ] && [ -x "$hint" ] && { printf '%s\n' "$hint"; return 0; }
+  for f in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile"; do
+    [ -r "$f" ] || continue
+    for x in $(grep -ohE "/[A-Za-z0-9_./+-]*/${n}" "$f" 2>/dev/null | awk '!s[$0]++'); do
+      [ -f "$x" ] && [ -x "$x" ] && { printf '%s\n' "$x"; return 0; }
+    done
+  done
+  for d in "$HOME/micromamba/bin" "$HOME/.local/bin" "$HOME/miniforge3/bin" "$HOME/mambaforge/bin" \
+           "$HOME/miniconda3/bin" "$HOME/anaconda3/bin" "$HOME"/*/bin \
+           /opt/conda/bin /opt/miniforge3/bin /opt/miniconda3/bin /opt/anaconda3/bin \
+           /usr/local/bin /share/apps/conda/bin; do
+    [ -f "$d/$n" ] && [ -x "$d/$n" ] && { printf '%s\n' "$d/$n"; return 0; }
+  done
+  return 1
+}
+
+# 读取 ~/.bashrc 等处 `NAME=路径` 的写法（只读取，不执行）
+_easyae_rc_val() {
+  local k="$1" f v
+  for f in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile"; do
+    [ -r "$f" ] || continue
+    v="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${k}=" "$f" 2>/dev/null | tail -n 1 \
+          | sed -E "s/^[^=]*=//; s/^[\"']//; s/[\"'].*$//")"
+    v="${v/#\$\{HOME\}/$HOME}"; v="${v/#\$HOME/$HOME}"; v="${v/#\~/$HOME}"
+    case "$v" in /*) printf '%s\n' "$v"; return 0 ;; esac
+  done
+  return 1
+}
+
+# 从 `micromamba/mamba/conda env list` 里取出环境路径。
+# 注意: 没设 MAMBA_ROOT_PREFIX 时 micromamba 的 Name 列是空的, 所以只能按路径的最后两段匹配 .../envs/<名字>。
+_easyae_env_path() {
+  local env="$1" t p ep
+  for t in micromamba mamba conda; do
+    p="$(_easyae_find "$t")" || continue
+    [ -f "$p" ] && [ -x "$p" ] || continue
+    ep="$("$p" env list 2>/dev/null | awk -v e="$env" '{
+        x = $NF; n = split(x, a, "/");
+        if (n >= 2 && a[n] == e && a[n-1] == "envs") { print x; exit }
+      }')"
+    if [ -n "$ep" ] && [ -d "$ep/bin" ]; then printf '%s\n' "$ep"; return 0; fi
+  done
+  return 1
+}
+
+# ---------- 3. 激活环境 ----------
+AE_ENV_NAME="@@ENV_NAME@@"
+if [ -n "$AE_ENV_NAME" ]; then
+  if [ -z "${MAMBA_ROOT_PREFIX:-}" ]; then
+    _easyae_root="$(_easyae_rc_val MAMBA_ROOT_PREFIX)" && [ -d "$_easyae_root" ] && export MAMBA_ROOT_PREFIX="$_easyae_root"
+  fi
+  if AE_ENV_PREFIX="$(_easyae_env_path "$AE_ENV_NAME")"; then
+    export CONDA_PREFIX="$AE_ENV_PREFIX"
+    export CONDA_DEFAULT_ENV="$AE_ENV_NAME"
+    export PATH="$AE_ENV_PREFIX/bin:$PATH"
+    echo "[环境] $AE_ENV_NAME -> $AE_ENV_PREFIX"
+  else
+    echo "[警告] 没找到 conda/mamba/micromamba 环境 '$AE_ENV_NAME'。"
+    echo "       如果它在别的路径, 请在表单“额外环境命令”里写 export PATH=\"<env>/bin:\$PATH\"。"
+  fi
+fi
+
+# ---------- 4. Allele-Express_mod 自己的脚本路径 ----------
+export AE_HOME="@@ALLELE_HOME@@"
+export PATH="$AE_HOME/scripts:$PATH"

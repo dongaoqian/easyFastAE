@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+dist/
+*.pyc
+demo/
+tests/mock_requests.log
+.DS_Store

@@ -1,0 +1,124 @@
+<section id="v-cfg" class="view" hidden>
+  <div class="pagehead">
+    <div>
+      <p class="eyebrow">Step 1 · 生成</p>
+      <h1>流程生成</h1>
+      <p class="lede">填写项目、参考数据、样本和集群参数，右侧实时生成 <code>config.ini</code> 与四个脚本。
+        这里的<b>部署</b>只建目录、写脚本、检查环境，不会提交作业。</p>
+    </div>
+  </div>
+
+  <div class="grid">
+    <form id="cfgForm" class="form" autocomplete="off" onsubmit="return false">
+      <div class="demo">
+        <span>默认填的是示例数据（<code>yourname</code> 路径），换成你自己的路径即可。</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn" id="btnExample">填入示例</button>
+          <button type="button" class="btn" id="btnClear">清空</button>
+        </span>
+      </div>
+
+      <section class="card">
+        <div class="step-h"><span class="n">1</span><h2>项目与软件环境</h2></div>
+        <div class="fields">
+          <div class="field"><label for="project">项目名</label>
+            <input id="project" spellcheck="false" placeholder="at_ase">
+            <span class="hint">用作目录名：<code>工作目录/项目名/</code>。字母、数字、下划线、点、短横线。</span></div>
+          <div class="field wide"><label for="workDir">工作目录</label>
+            <input id="workDir" spellcheck="false" placeholder="/public/home/you/ase_runs">
+            <span class="hint">服务器上的绝对路径，需要能写入；所有上传和运行都限制在它之内。</span></div>
+          <div class="field wide"><label for="alleleHome">Allele-Express 安装目录</label>
+            <input id="alleleHome" spellcheck="false" placeholder="/public/home/you/software/Allele-Express_mod">
+            <span class="hint">里面应有 <code>scripts/run.py</code>。还没装？看右侧「环境安装」。</span></div>
+          <div class="field"><label for="envName">conda 环境名</label>
+            <input id="envName" spellcheck="false" placeholder="Allele-Express">
+            <span class="hint">脚本会自动识别 micromamba / mamba / conda；留空则用登录时的 PATH。</span></div>
+        </div>
+        <div class="fields one">
+          <div class="field"><label for="preCmd">额外环境命令（可选）</label>
+            <textarea id="preCmd" rows="2" style="min-height:56px" spellcheck="false" placeholder="export PATH=/opt/xxx/bin:$PATH"></textarea>
+            <span class="hint">集群需要 <code>module load</code> 或特殊 PATH 时写在这里，每行一条，会原样写进脚本。</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="step-h"><span class="n">2</span><h2>参考数据</h2></div>
+        <div class="fields">
+          <div class="field wide"><label for="refGtf">参考 GTF（必需）</label>
+            <input id="refGtf" spellcheck="false" placeholder="/path/A.genes.gtf">
+            <span class="hint">标准 GTF；第 1 列要包含分隔符，例如 <code>Chr1g00010</code>。</span></div>
+          <div class="field wide"><label for="refTranscript">参考转录本 FASTA（必需）</label>
+            <input id="refTranscript" spellcheck="false" placeholder="/path/A.trans.fasta">
+            <span class="hint">多 isoform 的基因建议每个基因保留最长转录本。</span></div>
+          <div class="field"><label for="refCds">参考 CDS</label>
+            <input id="refCds" spellcheck="false" placeholder="可留空"></div>
+          <div class="field"><label for="refGenome">参考基因组</label>
+            <input id="refGenome" spellcheck="false" placeholder="可留空"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="step-h"><span class="n">3</span><h2>样本数据</h2></div>
+        <div class="fields">
+          <div class="field wide"><label for="flncFa">FLNC reads FASTA（必需）</label>
+            <input id="flncFa" spellcheck="false" placeholder="/path/sample.flnc.fasta">
+            <span class="hint">全长非嵌合 reads；写进 <code>[5-express] flnc_fa_file</code>。</span></div>
+          <div class="field"><label for="sampleName">样本名</label>
+            <input id="sampleName" spellcheck="false" placeholder="B4-H1">
+            <span class="hint">日志、作业名和结果标题用它区分。留空就用项目名。</span></div>
+          <div class="field"><label for="delimiter">同源分隔符</label>
+            <input id="delimiter" spellcheck="false" placeholder="g" size="4">
+            <span class="hint">按 GTF 第 1 列切分同源组：<code>Chr1g00010</code> → 组 <code>Chr1</code>。</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="step-h"><span class="n">4</span><h2>运行参数</h2></div>
+        <div class="fields">
+          <div class="field"><label for="threads">线程数</label><input id="threads" spellcheck="false">
+            <span class="hint">上游建议不超过 10：这一步很吃内存。</span></div>
+          <div class="field"><label for="memory">内存（GB）</label><input id="memory" spellcheck="false"></div>
+          <div class="field"><label for="time">时限</label><input id="time" spellcheck="false" placeholder="72:00:00">
+            <span class="hint">格式 <code>小时:分:秒</code> 或 <code>天-小时:分:秒</code>。</span></div>
+          <div class="field"><label for="scheduler">调度系统</label>
+            <select id="scheduler">
+              <option value="slurm">SLURM（sbatch）</option>
+              <option value="sge">SGE（qsub）</option>
+              <option value="pbs">PBS（qsub）</option>
+              <option value="local">直接运行</option>
+            </select></div>
+          <div class="field"><label for="queue">队列 / 分区</label><input id="queue" spellcheck="false">
+            <span class="hint">SLURM 里叫 partition，不确定就问管理员或运行 <code>sinfo</code>。</span></div>
+          <div class="field"><label for="sampling">抽样比例</label><input id="sampling" spellcheck="false">
+            <span class="hint">空格分隔，0–1 之间，例如 <code>0.05 0.1 0.5 1.0</code>。</span></div>
+          <div class="field wide"><label for="mmseqs">mmseqs 路径</label>
+            <input id="mmseqs" spellcheck="false" placeholder="留空则用 PATH 里的 mmseqs"></div>
+          <div class="field wide"><label for="rScriptPath">R 脚本目录</label>
+            <input id="rScriptPath" spellcheck="false">
+            <span class="hint">留空 = 安装目录下的 <code>scripts/</code>（prepare_gtf.R、gene_len.R）。</span></div>
+        </div>
+        <label class="check sp"><input type="checkbox" id="qc">
+          <span>跑完顺便画 QC 图（比对质量 / 饱和度 / 读长分布）<br>
+          <span class="hint">用的是本工具自带的记录级读长脚本；<code>EASYAE_QC=0</code> 可整体关掉。</span></span></label>
+      </section>
+    </form>
+
+    <aside class="card out" aria-label="生成结果">
+      <div class="checks" id="p-checks"></div>
+      <div class="tabs" role="tablist" id="cfgTabs">
+        <button class="tab" role="tab" data-tab="deploy" aria-selected="true">部署脚本</button>
+        <button class="tab" role="tab" data-tab="config" aria-selected="false">config.ini</button>
+        <button class="tab" role="tab" data-tab="run" aria-selected="false">运行脚本</button>
+        <button class="tab" role="tab" data-tab="submit" aria-selected="false">提交脚本</button>
+        <button class="tab" role="tab" data-tab="install" aria-selected="false">环境安装</button>
+        <button class="tab" role="tab" data-tab="cluster" aria-selected="false">部署到集群</button>
+      </div>
+      <div class="panel" id="p-deploy" role="tabpanel"></div>
+      <div class="panel" id="p-config" role="tabpanel" hidden></div>
+      <div class="panel" id="p-run" role="tabpanel" hidden></div>
+      <div class="panel" id="p-submit" role="tabpanel" hidden></div>
+      <div class="panel" id="p-install" role="tabpanel" hidden></div>
+      <div class="panel" id="p-cluster" role="tabpanel" hidden></div>
+    </aside>
+  </div>
+</section>

@@ -1,0 +1,133 @@
+<section id="v-home" class="view">
+  <div class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">Allele-Express_mod · 等位基因特异表达（ASE）</p>
+      <h1>easyFastAE</h1>
+      <p class="lede">不用记命令行。从 raw reads 做出 FLNC reads，再填好参考数据和集群参数，就能得到可以直接部署的
+        <code>config.ini</code> 和作业脚本；再用同一个页面登录服务器、提交、看日志，把四张定量表和 QC 图读回来。
+        DeepSeek 可以帮你填表、检查环境、诊断失败。</p>
+      <div class="hero-actions">
+        <a class="btn primary big" href="#cfg">开始生成脚本</a>
+        <a class="btn big" href="#clusters">连接我的服务器</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="card flow">
+    <h2>从 raw reads 到表达表</h2>
+
+    <div class="flow-row pre">
+      <p class="flow-lab"><span class="chip gold">预处理</span>raw reads → FLNC reads</p>
+      <ol class="stations pre">
+        <li><a href="#flnc"><b>ccs</b><span>subreads 做 HiFi 一致性序列</span></a></li>
+        <li><a href="#flnc"><b>segmentation</b><span>skera 按 MAS 连接拆成单段</span></a></li>
+        <li><a href="#flnc"><b>split QC</b><span>比对参考 CDS，看覆盖度</span></a></li>
+        <li><a href="#flnc"><b>demultiplex</b><span>lima 去引物、拆 barcode</span></a></li>
+        <li><a href="#flnc"><b>refine</b><span>去 polyA，输出 FLNC FASTA</span></a></li>
+      </ol>
+    </div>
+
+    <div class="flow-row">
+      <p class="flow-lab"><span class="chip">主流程</span>FLNC reads → TPM</p>
+      <ol class="stations">
+        <li><a href="#cfg"><b>prepare</b><span>建索引、minimap2 比对、10 bp 覆盖度、transcript–gene 映射</span></a></li>
+        <li><a href="#cfg"><b>cluster</b><span>按 delimiter 分同源组，把 map.sam 拆成每组一个</span></a></li>
+        <li><a href="#cfg"><b>quant</b><span>各组并行：覆盖度稳定点、read 归属、计数</span></a></li>
+        <li><a href="#results"><b>merge</b><span>合并各组、算 TPM、trans2trans 去重，出四张表</span></a></li>
+        <li><a href="#results"><b>plot</b><span>比对质量、饱和度、读长分布</span></a></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="card algo">
+    <div class="algo-head">
+      <div>
+        <p class="eyebrow">Algorithm</p>
+        <h2>核心算法</h2>
+      </div>
+      <span class="hint">依据 Allele-Express 的论文与源码整理</span>
+    </div>
+    <div class="algo-grid">
+      <figure class="algo-fig">
+        <img src="@@IMG_ALGORITHM@@" alt="Allele-Express 核心算法示意：Reads Preprocessing、CSP Finder、Reads Clustering，以及按单倍型汇总的基因表达与 TPM" width="1298" height="1204">
+        <figcaption>全长 reads 先按 barcode/引物整理成 FLNC；多重比对再用 Reads Clustering 和 CSP Finder 两条策略消歧，
+          最后按单倍型汇总成基因表达量与 TPM。</figcaption>
+      </figure>
+      <div class="algo-text">
+        <div class="algo-item"><b>1</b><div><strong>预处理（0–4 步）</strong>
+          <span>ccs 把 subreads 做成 HiFi；skera 按 MAS 连接拆成单段；pbmm2 比对参考 CDS 评估覆盖度；
+          lima 去引物、拆 barcode；isoseq refine 去 polyA，得到 FLNC reads。</span></div></div>
+        <div class="algo-item"><b>2</b><div><strong>Reads Clustering（多重比对消歧之一）</strong>
+          <span>用 MMseqs2 easy-linclust 在 90% 序列一致性、80% 查询覆盖度下把 reads 聚成簇；
+          每个簇的代表 read 先确定目标转录本，同簇的其它 read 优先落到同一个转录本。</span></div></div>
+        <div class="algo-item"><b>3</b><div><strong>CSP Finder（多重比对消歧之二）</strong>
+          <span>把转录本切成 10 bp 无重叠窗口并统计窗口深度；取连续 5 个窗口滑动，标准差 σ&lt;1.0 的第一个窗口末端
+          记为稳定点 CSP；优先用低噪声区域的 read，避免覆盖度波动带来的错误归属。</span></div></div>
+        <div class="algo-item"><b>4</b><div><strong>定量与标准化</strong>
+          <span>minimap2 比对到参考转录本后，按 MAPQ（降序）、编辑距离（升序）、as/de 标签依次择优；
+          基因表达量按 <code>counts / total counts × 1e6</code> 归一化。全长 reads 直接对应完整转录本，
+          所以不做长度校正（这也是 <code>gene_counts.txt</code> 的 TPM 列实为 CPM 的原因）。</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="callout" id="homeStatic" hidden>
+    <b>现在是只读预览。</b>流程生成、检查清单、结果图预览都能正常使用；登录服务器、提交作业和 DeepSeek 需要在你自己的电脑上运行
+    easyFastAE 程序（<code>python app.py</code>），再用浏览器打开 <code>http://127.0.0.1:8766</code>。
+  </div>
+
+  <div class="cols">
+    <section class="card ref">
+      <p class="eyebrow">关于 Allele-Express</p>
+      <h2>软件、说明与代码</h2>
+      <ul class="links">
+        <li><a class="link-main" href="https://github.com/xiaochen-eden/Allele-Express" target="_blank" rel="noopener">github.com/xiaochen-eden/Allele-Express</a><span class="hint">源代码、依赖清单与使用说明</span></li>
+        <li><a class="link-main" href="https://github.com/xiaochen-eden/Allele-Express#3configuration-guide" target="_blank" rel="noopener">config.ini 参数说明</a><span class="hint">module_availability、ref_data、0-ccs 到 5-express</span></li>
+        <li><a class="link-main" href="https://github.com/xiaochen-eden/Allele-Express#5output-files-documentation" target="_blank" rel="noopener">输出文件说明</a><span class="hint">trans2gene、trans2trans、transcript_counts、gene_counts</span></li>
+      </ul>
+      <p class="hint" style="margin-top:12px">Allele-Express 是面向单倍型分辨组装（haplotype-resolved assembly）的等位基因特异表达分析算法。
+        本工具只做图形外壳，不复制、也不修改它的代码。</p>
+    </section>
+    <section class="card star">
+      <p class="eyebrow">支持开源</p>
+      <h2>觉得好用，请给 Allele-Express 点个 Star</h2>
+      <p class="muted">Allele-Express 由作者团队开源维护。这个页面只是它的图形助手；在论文里用到时，请按上游项目给出的方式引用。</p>
+      <a class="btn primary big" href="https://github.com/xiaochen-eden/Allele-Express" target="_blank" rel="noopener">去 GitHub 看看 ★</a>
+      <div class="cite">
+        <span class="lab">这个工具做了什么</span>
+        <p class="cite-text">把 <code>config.ini</code>、运行脚本、部署脚本、提交脚本生成好，经 SSH 部署到你自己的集群，
+          提交作业、读日志，再把结果统计和 QC 图读回来。集群上不需要安装本工具。</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>八个页面</h2>
+    <div class="steps4">
+      <a class="s4" href="#flnc"><b>上游流程</b><span>从 subreads 或 split reads 出发：ccs → skera 拆分 → 覆盖度 QC → lima 拆 barcode → isoseq refine，最后得到 FLNC FASTA。</span></a>
+      <a class="s4" href="#cfg"><b>流程生成</b><span>填参考数据和样本，实时生成 config.ini 与四个脚本，检查清单帮你先挑错。</span></a>
+      <a class="s4" href="#clusters"><b>集群连接</b><span>保存 SSH 账号，密码/私钥加密存在本机，第一次连接记录服务器指纹。</span></a>
+      <a class="s4" href="#setup"><b>环境与测试</b><span>一键安装 conda 运行环境；生成微型数据真跑 5-express，确认环境可用。</span></a>
+      <a class="s4" href="#results"><b>结果与 QC</b><span>在服务器上跑只读汇总脚本，把 4 张表的统计量和 QC 图画出来，不下载大表。</span></a>
+      <a class="s4" href="#assistant"><b>AI 助手</b><span>接入 DeepSeek：一句话填表、检查环境、诊断失败，一键流程每步都要你批准。</span></a>
+      <a class="s4" href="#ai"><b>AI 设置</b><span>保存 DeepSeek 的 Key、Base URL、模型；校园网自签证书时还能指定 CA。</span></a>
+      <a class="s4" href="#cfg" data-tab-jump="cluster"><b>部署到集群</b><span>生成页右侧的第四个标签：上传并运行部署脚本、提交、刷新状态、读摘要。</span></a>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:18px">
+    <h2>跑之前先确认</h2>
+    <ol class="howto">
+      <li><b>环境齐不齐。</b>目标机器上的 conda / mamba / micromamba 环境里要有
+        <code>pandas numpy pysam matplotlib seaborn tqdm</code> 和 R 的 <code>GenomicFeatures</code>，
+        并且能直接调用 <code>mmseqs minimap2 samtools bedtools</code>。</li>
+      <li><b>GTF 的命名。</b>第 1 列要包含分隔符：<code>Chr1g00010</code> 配 <code>delimiter = g</code>，分组结果是 <code>Chr1</code>。
+        填错了第 1 步会得不到同源组。</li>
+      <li><b>上游只实现了 5-express。</b><code>[module_availability]</code> 里其它模块（0-ccs 到 4-refine）
+        即使写成 <code>true</code> 也不会执行；本工具只包装已经能跑的那一段。</li>
+      <li><b>TPM 列其实是 CPM。</b><code>gene_counts.txt</code> 的第三列是 <code>counts / sum(counts) * 1e6</code>，
+        没有做长度归一。这是上游原有算法，本工具不改它，但解释结果时要知道。</li>
+      <li><b>一次一个样本。</b>Allele-Express 本身就是单样本定量；多样本请分别生成、分别跑，再自己合并。</li>
+    </ol>
+  </section>
+</section>

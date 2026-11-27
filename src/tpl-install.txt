@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# =====================================================================
+#  easyFastAE 环境安装脚本
+#  环境名: @@ENV_NAME@@    Python: @@PY_VER@@    方式: @@METHOD@@
+#  生成: @@DATE@@  由界面写入服务器后在后台执行
+#
+#  做的事: 找 micromamba/mamba/conda -> 建环境 -> 装 python/R/生信工具 -> 逐项验证
+#  不会提交任何作业，也不会动其它环境（除非勾选了“重建”且环境名相同）。
+# =====================================================================
+set -uo pipefail
+
+ENV_NAME="@@ENV_NAME@@"
+ENV_DIR="@@ENV_DIR@@"
+PY_VER="@@PY_VER@@"
+METHOD="@@METHOD@@"
+RECREATE="@@RECREATE@@"
+WORK="@@WORK@@"
+
+mkdir -p "$WORK"
+cd "$WORK" || { echo "进不了工作目录: $WORK"; exit 2; }
+LOG="$WORK/install_$(date +%Y%m%d_%H%M%S).log"
+say() { echo "$*" | tee -a "$LOG"; }
+
+say ">>> [$(date '+%F %T')] 开始安装 easyFastAE 运行环境"
+say ">>> 方式=$METHOD  环境名=$ENV_NAME  环境目录=${ENV_DIR:-<默认>}  Python=$PY_VER"
+
+# ---------- 1. 找环境管理器 ----------
+find_tool() {  # $1=名字
+  local n="$1" p d
+  p="$(command -v "$n" 2>/dev/null)" && [ -f "$p" ] && [ -x "$p" ] && { printf '%s\n' "$p"; return 0; }
+  for d in "$HOME/.local/share/mamba/bin" "$HOME/software/bin" "$HOME/micromamba/bin" \
+           "$HOME/miniforge3/bin" "$HOME/mambaforge/bin" "$HOME/miniconda3/bin" "$HOME/anaconda3/bin" \
+           /opt/conda/bin /opt/miniforge3/bin /opt/miniconda3/bin /usr/local/bin; do
+    [ -f "$d/$n" ] && [ -x "$d/$n" ] && { printf '%s\n' "$d/$n"; return 0; }
+  done
+  return 1
+}
+
+M=""
+if [ "$METHOD" = "auto" ]; then
+  for t in micromamba mamba conda; do M="$(find_tool "$t")" && break; done
+else
+  M="$(find_tool "$METHOD")"
+fi
+if [ -z "$M" ]; then
+  say ">>> [错误] 找不到 ${METHOD/auto/micromamba/mamba/conda}。请先装一个，或在“安装方式”里指定。"
+  exit 3
+fi
+say ">>> 使用: $M ($($M --version 2>&1 | head -1))"
+
+# micromamba 需要 MAMBA_ROOT_PREFIX；没设就读 .bashrc（只读，不执行）
+if [ -z "${MAMBA_ROOT_PREFIX:-}" ]; then
+  for f in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile"; do
+    [ -r "$f" ] || continue
+    v="$(grep -E '^[[:space:]]*(export[[:space:]]+)?MAMBA_ROOT_PREFIX=' "$f" 2>/dev/null | tail -n 1 \
+          | sed -E "s/^[^=]*=//; s/^[\"']//; s/[\"'].*$//")"
+    v="${v/#\$\{HOME\}/$HOME}"; v="${v/#\$HOME/$HOME}"; v="${v/#\~/$HOME}"
+    case "$v" in /*) export MAMBA_ROOT_PREFIX="$v"; break ;; esac
+  done
+fi
+if [ -z "${MAMBA_ROOT_PREFIX:-}" ]; then
+  export MAMBA_ROOT_PREFIX="$HOME/.local/share/mamba"
+fi
+say ">>> MAMBA_ROOT_PREFIX=$MAMBA_ROOT_PREFIX"
+
+# ---------- 2. 环境是否已存在 ----------
+if [ -n "$ENV_DIR" ]; then
+  TARGET=(-p "$ENV_DIR")
+  EXISTS=0; [ -d "$ENV_DIR/conda-meta" ] && EXISTS=1
+else
+  TARGET=(-n "$ENV_NAME")
+  EXISTS=0
+  if "$M" env list 2>/dev/null | awk -v e="$ENV_NAME" '{x=$NF; n=split(x,a,"/"); if (n>=2 && a[n]==e && a[n-1]=="envs") found=1} END{exit found?0:1}'; then
+    EXISTS=1
+  fi
+fi
+
+if [ "$EXISTS" -eq 1 ] && [ "$RECREATE" = "1" ]; then
+  say ">>> 环境已存在，按勾选删除后重建"
+  "$M" env remove -y "${TARGET[@]}" >> "$LOG" 2>&1 || say "[警告] 删除环境失败，继续尝试创建"
+  EXISTS=0
+fi
+
+# ---------- 3. 创建并安装 ----------
+PKGS=(python="$PY_VER" pandas numpy pysam matplotlib seaborn tqdm
+      mmseqs2 minimap2 samtools bedtools
+      r-base=4.4 bioconductor-genomicfeatures r-tidyverse r-data.table)
+
+if [ "$EXISTS" -eq 1 ]; then
+  say ">>> 环境已存在，跳过创建，直接检查依赖（勾选“重建”可重装）"
+else
+  say ">>> 创建环境并安装依赖（首次可能 10–30 分钟）"
+  "$M" create -y "${TARGET[@]}" -c conda-forge -c bioconda "${PKGS[@]}" 2>&1 | tee -a "$LOG"
+  rc=${PIPESTATUS[0]}
+  if [ "$rc" -ne 0 ]; then
+    say ">>> [错误] 创建环境失败，退出码 $rc（常见原因：网络/镜像、磁盘配额、通道优先级）"
+    exit "$rc"
+  fi
+fi
+
+# ---------- 4. 验证 ----------
+say ">>> 验证环境"
+fail=0
+"$M" run "${TARGET[@]}" python -c "import pandas,numpy,pysam;print('PY_OK')" >> "$LOG" 2>&1 \
+  && say "  [正常] python 包 pandas/numpy/pysam" || { say "  [缺失] python 包"; fail=1; }
+"$M" run "${TARGET[@]}" Rscript -e "suppressPackageStartupMessages(library(GenomicFeatures));cat('R_OK\n')" >> "$LOG" 2>&1 \
+  && say "  [正常] R 包 GenomicFeatures" || { say "  [缺失] R 包 GenomicFeatures"; fail=1; }
+for b in mmseqs minimap2 samtools bedtools; do
+  if "$M" run "${TARGET[@]}" bash -c "command -v $b" >> "$LOG" 2>&1; then
+    say "  [正常] $b"
+  else
+    say "  [缺失] $b"; fail=1
+  fi
+done
+
+echo
+if [ "$fail" -ne 0 ]; then
+  say ">>> [$(date '+%F %T')] 安装完成但有缺失项，请查看日志"
+  say ">>> DONE FAIL"
+  exit 1
+fi
+say ">>> [$(date '+%F %T')] 环境安装完成并验证通过"
+say ">>> 环境: $M run ${TARGET[*]} python ..."
+say ">>> DONE OK"

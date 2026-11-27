@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+@@HEADER@@
+# =====================================================================
+#  Allele-Express_mod 主流程 (项目: @@PROJECT@@, 样本: @@SAMPLE@@)
+#  生成: @@DATE@@  (easyFastAE)
+#
+#  做四件事:
+#    1) 激活软件环境 (micromamba/mamba/conda), 让 python/Rscript/mmseqs/minimap2 可用
+#    2) 运行 run.py: 建同源组 -> 拆 SAM -> 各组定量 -> 合并出 5-express 四张表
+#    3) 把结果归档到 03.result/01.express/table, 并记录 md5 与行数
+#    4) 可选: 画 QC 图 (比对质量 / 饱和度曲线 / 读长分布) 到 03.result/01.express/figure
+#
+#  第 1 步的内部缓存: 02.work/express_out/homoeologous_groups.ok 存在时会跳过
+#  mmseqs+minimap2 预比对, 直接复用 homoeologous_groups/ 下的 SAM。
+# =====================================================================
+set -uo pipefail
+export EASYAE_QC="@@QC@@"
+# 让 python 的行缓冲变成立即输出, 否则 tee 到日志里要等很久才看到进度
+export PYTHONUNBUFFERED=1
+
+PROJECT_DIR="@@PROJECT_DIR@@"
+ALLELE_HOME="@@ALLELE_HOME@@"
+OUT_DIR="@@OUT_DIR@@"
+LOG_DIR="@@LOG_DIR@@"
+RESULT_DIR="@@RESULT_DIR@@"
+CONFIG_FILE="@@CONFIG_FILE@@"
+SAMPLE="@@SAMPLE@@"
+
+cd "$PROJECT_DIR" || { echo "进不了项目目录: $PROJECT_DIR"; exit 2; }
+mkdir -p "$OUT_DIR" "$LOG_DIR" "$RESULT_DIR/table" "$RESULT_DIR/figure"
+
+STAMP=$(date +%Y%m%d_%H%M%S)
+LOG="$LOG_DIR/pipeline_${SAMPLE}_${STAMP}.log"
+echo ">>> [$(date '+%F %T')] 开始 Allele-Express_mod: $SAMPLE" | tee -a "$LOG"
+echo ">>> 项目: $PROJECT_DIR" | tee -a "$LOG"
+echo ">>> 配置: $CONFIG_FILE" | tee -a "$LOG"
+
+# ---------- 1. 软件环境 ----------
+if [ -f "@@ENV_FILE@@" ]; then
+  # shellcheck disable=SC1090
+  source "@@ENV_FILE@@" || echo "[警告] 环境脚本返回非 0，继续尝试用当前 PATH"
+else
+  echo "[警告] 没找到 @@ENV_FILE@@，将使用当前环境"
+fi
+echo ">>> python: $(command -v python || echo 找不到)  Rscript: $(command -v Rscript || echo 找不到)" | tee -a "$LOG"
+echo ">>> mmseqs: $(command -v mmseqs || echo 找不到)  minimap2: $(command -v minimap2 || echo 找不到)" | tee -a "$LOG"
+
+# ---------- 2. 主流程 ----------
+python "$ALLELE_HOME/scripts/run.py" --config "$CONFIG_FILE" -o "$OUT_DIR" 2>&1 | tee -a "$LOG"
+rc=${PIPESTATUS[0]}
+if [ "$rc" -ne 0 ]; then
+  echo ">>> [$(date '+%F %T')] 主流程失败，退出码 $rc" | tee -a "$LOG"
+  echo ">>> 最后 30 行:" | tee -a "$LOG"
+  tail -n 30 "$LOG" | tee -a "$LOG"
+  exit "$rc"
+fi
+
+# ---------- 3. 归档结果 ----------
+echo ">>> 归档结果到 $RESULT_DIR/table" | tee -a "$LOG"
+n=0
+for f in gene_counts.txt transcript_counts.txt trans2gene.txt trans2trans.txt; do
+  if [ -f "$OUT_DIR/5-express/$f" ]; then
+    cp -f "$OUT_DIR/5-express/$f" "$RESULT_DIR/table/" && n=$((n + 1))
+  else
+    echo "  [缺失] $OUT_DIR/5-express/$f" | tee -a "$LOG"
+  fi
+done
+( cd "$RESULT_DIR/table" && md5sum gene_counts.txt transcript_counts.txt trans2gene.txt trans2trans.txt > md5.txt 2>/dev/null || true )
+( cd "$RESULT_DIR/table" && wc -l gene_counts.txt transcript_counts.txt trans2gene.txt trans2trans.txt > line_counts.txt 2>/dev/null || true )
+echo "  已复制 $n/4 张表" | tee -a "$LOG"
+
+# ---------- 4. 可选 QC 图 ----------
+if [ "${EASYAE_QC:-1}" = "1" ]; then
+  QC_DIR="$RESULT_DIR/figure"
+  BAM="$OUT_DIR/homoeologous_groups/map_sorted.bam"
+  DEPTH="$OUT_DIR/homoeologous_groups/trans_depth.txt"
+  echo ">>> 画 QC 图 (EASYAE_QC=0 可关闭)" | tee -a "$LOG"
+  if [ -f "$BAM" ] && [ -f "$ALLELE_HOME/scripts/sam_stat.py" ]; then
+    python "$ALLELE_HOME/scripts/sam_stat.py" "$BAM" "$QC_DIR/mapping_stats.txt" >> "$LOG" 2>&1 \
+      && echo "  mapping_stats.txt" | tee -a "$LOG" || echo "  [提示] sam_stat 未完成" | tee -a "$LOG"
+  fi
+  if [ -f "$DEPTH" ] && [ -f "$ALLELE_HOME/scripts/sample_saturability_plot.py" ]; then
+    python "$ALLELE_HOME/scripts/sample_saturability_plot.py" "$DEPTH" "$QC_DIR/saturation_curve.png" \
+      --proportions "@@SAMPLING@@" >> "$LOG" 2>&1 \
+      && echo "  saturation_curve.png" | tee -a "$LOG" || echo "  [提示] 饱和度曲线未完成" | tee -a "$LOG"
+  fi
+  # 读长分布用本工具自带的脚本: 上游那个是逐行读 FASTA, 多行折行会算错, 行宽一致时还会崩
+  if [ -f "@@FLNC@@" ] && [ -s "$PROJECT_DIR/01.script/plot_read_lengths.py" ]; then
+    python "$PROJECT_DIR/01.script/plot_read_lengths.py" "@@FLNC@@" \
+      "$QC_DIR/read_length_distribution.png" >> "$LOG" 2>&1 \
+      && echo "  read_length_distribution.png" | tee -a "$LOG" || echo "  [提示] 读长分布图未完成" | tee -a "$LOG"
+  fi
+fi
+
+# ---------- 5. 收尾 ----------
+{
+  echo "--- 版本 ---"
+  python --version 2>&1
+  Rscript --version 2>&1
+  micromamba --version 2>&1 || true
+  echo "--- 结果行数 ---"
+  cat "$RESULT_DIR/table/line_counts.txt" 2>/dev/null || true
+} > "$LOG_DIR/versions_and_counts_${SAMPLE}.txt" 2>&1 || true
+
+echo ">>> [$(date '+%F %T')] 完成。结果: $RESULT_DIR/table  日志: $LOG" | tee -a "$LOG"
+exit 0

@@ -1,0 +1,33 @@
+<section id="v-ai" class="view" hidden>
+  <div class="pagehead">
+    <div>
+      <p class="eyebrow">AI</p>
+      <h1>AI 设置</h1>
+      <p class="lede">DeepSeek 只会收到你输入的表单描述，或者诊断时最近几十行（密码、Key、邮箱已打码）的日志。
+        Key 加密保存在本机 <code>~/.easyae/</code>。</p>
+    </div>
+  </div>
+
+  <section class="card narrow">
+    <div class="cl-top"><h2>DeepSeek</h2><span class="chip" id="aiChip">未设置</span></div>
+    <div class="field sp"><label for="ai_key">API Key</label>
+      <input id="ai_key" type="password" spellcheck="false" placeholder="sk-..." autocomplete="new-password">
+      <span class="hint">保存后输入框会清空，只显示“已保存”。</span></div>
+    <div class="fields sp">
+      <div class="field"><label for="ai_base">Base URL</label>
+        <input id="ai_base" spellcheck="false" placeholder="https://api.deepseek.com"></div>
+      <div class="field"><label for="ai_model">模型</label>
+        <input id="ai_model" spellcheck="false" placeholder="deepseek-chat"></div>
+    </div>
+    <div class="field sp"><label for="ai_ca">CA 证书文件（校园网自签证书时才需要）</label>
+      <input id="ai_ca" spellcheck="false" placeholder="/path/ca.pem">
+      <span class="hint">提示“证书校验失败”时才需要。用 PEM 格式的根证书，路径要在这台机器上真实存在。</span></div>
+    <div class="ag-btns">
+      <button type="button" id="ai_save" class="btn primary">保存</button>
+      <button type="button" id="ai_test" class="btn">测试连接</button>
+      <button type="button" id="ai_clear" class="btn">删除已保存的 Key</button>
+    </div>
+    <p class="hint" id="ai_state">还没有保存 API Key</p>
+    <p class="form-err" id="ai_msg" role="alert" hidden></p>
+  </section>
+</section>

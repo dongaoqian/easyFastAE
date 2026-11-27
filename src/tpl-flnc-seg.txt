@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+@@HEADER@@
+# =====================================================================
+#  1-read_segmentation: skera split 把 MAS 连接拆成单段 reads
+#  项目: @@PROJECT@@    样本: @@SAMPLE@@
+#  生成: @@DATE@@  (easyFastAE)
+#
+#  输入: @@SEG_IN@@   （默认用 0-ccs 的产物）
+#  适配: @@PRIMER@@   （link/barcode 序列，skera 的 adapters FASTA）
+#  输出: @@OUT_DIR@@/segmented.bam  (+ split.txt)
+# =====================================================================
+set -uo pipefail
+
+PROJECT_DIR="@@PROJECT_DIR@@"
+SAMPLE="@@SAMPLE@@"
+SEG_IN="@@SEG_IN@@"
+PRIMER="@@PRIMER@@"
+OUT_DIR="@@OUT_DIR@@"          # <flnc>/1-read_segmentation
+LOG_DIR="@@LOG_DIR@@"
+THREADS="@@THREADS@@"
+ENV_FILE="@@ENV_FILE@@"
+SKERA_BIN="@@SKERA_BIN@@"
+
+cd "$PROJECT_DIR" || { echo "进不了项目目录: $PROJECT_DIR"; exit 2; }
+mkdir -p "$OUT_DIR" "$LOG_DIR"
+
+STAMP=$(date +%Y%m%d_%H%M%S)
+LOG="$LOG_DIR/segmentation_${SAMPLE}_${STAMP}.log"
+say() { echo "$*" | tee -a "$LOG"; }
+
+say ">>> [$(date '+%F %T')] 1-read_segmentation 开始: $SAMPLE"
+
+if [ -f "$ENV_FILE" ]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE" || say "[警告] 环境脚本返回非 0，继续用当前 PATH"
+fi
+
+if [ -n "$SKERA_BIN" ]; then
+  [ -x "$SKERA_BIN" ] || { say ">>> [错误] 指定的 skera 不可执行: $SKERA_BIN"; exit 3; }
+else
+  SKERA_BIN="$(command -v skera 2>/dev/null || true)"
+fi
+[ -n "$SKERA_BIN" ] || { say ">>> [错误] 找不到 skera（装了吗？或在表单里指定路径）"; exit 3; }
+say ">>> skera: $SKERA_BIN  $("$SKERA_BIN" --version 2>&1 | head -1)"
+
+for f in "$SEG_IN" "$PRIMER"; do
+  [ -s "$f" ] || { say ">>> [错误] 输入不存在或为空: $f"; exit 4; }
+done
+
+OUT="$OUT_DIR/segmented.bam"
+say ">>> 输入: $SEG_IN"
+say ">>> adapters: $PRIMER"
+say ">>> 输出: $OUT"
+
+"$SKERA_BIN" split -j "$THREADS" --log-file split.txt "$SEG_IN" "$PRIMER" "$OUT" 2>&1 | tee -a "$LOG"
+rc=${PIPESTATUS[0]}
+if [ "$rc" -ne 0 ]; then
+  say ">>> [错误] skera split 失败，退出码 $rc（常见原因：adapters FASTA 不对、输入不是 concatemer）"
+  exit "$rc"
+fi
+[ -s "$OUT" ] || { say ">>> [错误] skera 没有产出 segmented.bam"; exit 5; }
+
+n=$(samtools view -c "$OUT" 2>/dev/null || echo "?")
+say ">>> segmented reads: $n"
+say ">>> [$(date '+%F %T')] 1-read_segmentation 完成。输出: $OUT"
+say ">>> 下一步: bash 01.script/run_split_QC.sh   或  bash 01.script/run_demultiplex.sh"
